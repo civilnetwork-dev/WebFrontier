@@ -1,0 +1,22 @@
+# Bug-finding checks only: the upstream code is not ours to restyle beyond clang-format.
+# Disabled checks fire thousands of times on deliberate bit twiddling, CLI parsing and void**
+# plumbing in quantisation kernels without pointing at defects.
+Checks: >
+  -*,
+  clang-analyzer-*,
+  -clang-analyzer-security.insecureAPI.*,
+  bugprone-*,
+  -bugprone-assignment-in-if-condition,
+  -bugprone-assignment-in-selection-statement,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-multi-level-implicit-pointer-conversion,
+  -bugprone-narrowing-conversions,
+  -bugprone-reserved-identifier,
+  -bugprone-signed-bitwise,
+  -bugprone-switch-missing-default-case,
+  -bugprone-unchecked-string-to-number-conversion
+HeaderFilterRegex: ".*"
+# Maya's own copies of ggml, llama.cpp and friends.
+ExcludeHeaderFilterRegex: '.*[\\/]maya[\\/](third_party|ref)[\\/].*'
+SystemHeaders: false

@@ -1,0 +1,547 @@
+{
+  "../Downloads/zig-x86_64-windows-0.17.0-dev.1756+613c03321/lib/include/avxintrin.h": {
+    "clang-analyzer-core.NullDereference": 2,
+    "clang-analyzer-security.ArrayBound": 2
+  },
+  "../Downloads/zig-x86_64-windows-0.17.0-dev.1756+613c03321/lib/include/emmintrin.h": {
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/backend_xdna.c": {
+    "clang-analyzer-unix.Stream": 1
+  },
+  "third_party/colibri/c/coli_env.h": {
+    "clang-analyzer-core.NonNullParamChecker": 1
+  },
+  "third_party/colibri/c/colibri.c": {
+    "bugprone-misplaced-widening-cast": 4,
+    "bugprone-suspicious-string-compare": 6,
+    "bugprone-unsafe-functions": 3,
+    "clang-analyzer-core.NonNullParamChecker": 104,
+    "clang-analyzer-core.NullDereference": 6,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 2,
+    "clang-analyzer-core.uninitialized.Assign": 1,
+    "clang-analyzer-deadcode.DeadStores": 2,
+    "clang-analyzer-optin.portability.UnixAPI": 2,
+    "clang-analyzer-optin.taint.TaintedAlloc": 5,
+    "clang-analyzer-security.ArrayBound": 15,
+    "clang-analyzer-unix.Errno": 1,
+    "clang-analyzer-unix.Malloc": 2,
+    "clang-analyzer-unix.StdCLibraryFunctions": 4
+  },
+  "third_party/colibri/c/compat.h": {
+    "clang-analyzer-deadcode.DeadStores": 1,
+    "clang-analyzer-optin.portability.UnixAPI": 1,
+    "clang-analyzer-optin.taint.TaintedAlloc": 1,
+    "clang-analyzer-security.ArrayBound": 2
+  },
+  "third_party/colibri/c/decide_serve.h": {
+    "bugprone-suspicious-string-compare": 3,
+    "clang-analyzer-optin.portability.UnixAPI": 1,
+    "clang-analyzer-unix.Malloc": 5
+  },
+  "third_party/colibri/c/decode_batch.h": {
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/deepseek_v4.c": {
+    "bugprone-inc-dec-in-conditions": 7,
+    "bugprone-suspicious-memory-comparison": 2,
+    "bugprone-suspicious-string-compare": 1,
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/deepseek_v41.c": {
+    "bugprone-integer-division": 1,
+    "bugprone-misplaced-widening-cast": 1,
+    "bugprone-suspicious-realloc-usage": 3,
+    "bugprone-suspicious-string-compare": 3,
+    "clang-analyzer-core.CallAndMessage": 3,
+    "clang-analyzer-core.NonNullParamChecker": 9,
+    "clang-analyzer-core.NullDereference": 3,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 10,
+    "clang-analyzer-core.uninitialized.Assign": 4,
+    "clang-analyzer-deadcode.DeadStores": 2,
+    "clang-analyzer-optin.performance.Padding": 1,
+    "clang-analyzer-optin.portability.UnixAPI": 1,
+    "clang-analyzer-optin.taint.TaintedAlloc": 1,
+    "clang-analyzer-security.ArrayBound": 44,
+    "clang-analyzer-unix.Malloc": 2,
+    "clang-analyzer-unix.StdCLibraryFunctions": 2
+  },
+  "third_party/colibri/c/deepseek_v4_dspark.inc": {
+    "clang-analyzer-deadcode.DeadStores": 1
+  },
+  "third_party/colibri/c/evidence_digest.h": {
+    "clang-analyzer-unix.Errno": 1
+  },
+  "third_party/colibri/c/expert_ffn.h": {
+    "clang-analyzer-core.NullPointerArithm": 1,
+    "clang-analyzer-core.uninitialized.Assign": 1
+  },
+  "third_party/colibri/c/ggml_quants.h": {
+    "bugprone-casting-through-void": 1,
+    "bugprone-macro-parentheses": 8,
+    "bugprone-redundant-branch-condition": 1,
+    "clang-analyzer-core.CallAndMessage": 1,
+    "clang-analyzer-core.NullDereference": 2,
+    "clang-analyzer-core.NullPointerArithm": 1,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 2,
+    "clang-analyzer-optin.portability.UnixAPI": 1,
+    "clang-analyzer-security.ArrayBound": 52
+  },
+  "third_party/colibri/c/ggml_view.h": {
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/gguf.h": {
+    "bugprone-signed-char-misuse": 1,
+    "bugprone-suspicious-string-compare": 1
+  },
+  "third_party/colibri/c/gliner_decide.c": {
+    "bugprone-suspicious-string-compare": 9,
+    "bugprone-unsafe-functions": 1,
+    "clang-analyzer-core.CallAndMessage": 1,
+    "clang-analyzer-core.NonNullParamChecker": 1,
+    "clang-analyzer-core.NullDereference": 4,
+    "clang-analyzer-core.NullPointerArithm": 1,
+    "clang-analyzer-core.uninitialized.Assign": 2,
+    "clang-analyzer-security.ArrayBound": 6,
+    "clang-analyzer-unix.Errno": 1
+  },
+  "third_party/colibri/c/glm53.c": {
+    "bugprone-branch-clone": 1,
+    "bugprone-inc-dec-in-conditions": 1,
+    "bugprone-suspicious-realloc-usage": 6,
+    "bugprone-suspicious-string-compare": 3,
+    "clang-analyzer-core.CallAndMessage": 3,
+    "clang-analyzer-core.NonNullParamChecker": 2,
+    "clang-analyzer-core.NullDereference": 3,
+    "clang-analyzer-core.NullPointerArithm": 1,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 2,
+    "clang-analyzer-core.uninitialized.ArraySubscript": 2,
+    "clang-analyzer-core.uninitialized.Assign": 2,
+    "clang-analyzer-deadcode.DeadStores": 1,
+    "clang-analyzer-optin.performance.Padding": 2,
+    "clang-analyzer-optin.taint.TaintedDiv": 1,
+    "clang-analyzer-security.ArrayBound": 4
+  },
+  "third_party/colibri/c/glm53_exact_nucleus.h": {
+    "clang-analyzer-core.NonNullParamChecker": 1
+  },
+  "third_party/colibri/c/grammar.h": {
+    "bugprone-suspicious-string-compare": 1,
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/gsgemv.h": {
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 1,
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/hyper_connections.h": {
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 1,
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/idot.h": {
+    "clang-analyzer-core.NullDereference": 1,
+    "clang-analyzer-core.NullPointerArithm": 1,
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/inkling.c": {
+    "clang-diagnostic-implicit-function-declaration": 1
+  },
+  "third_party/colibri/c/inkling2_mtp.h": {
+    "bugprone-suspicious-string-compare": 1
+  },
+  "third_party/colibri/c/inkling2_vision.h": {
+    "bugprone-integer-division": 1
+  },
+  "third_party/colibri/c/iobench.c": {
+    "bugprone-random-generator-seed": 1
+  },
+  "third_party/colibri/c/json.h": {
+    "bugprone-suspicious-realloc-usage": 11,
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/kimi_k3.c": {
+    "bugprone-misplaced-widening-cast": 1,
+    "bugprone-signed-char-misuse": 1,
+    "bugprone-suspicious-string-compare": 5,
+    "clang-analyzer-core.CallAndMessage": 2,
+    "clang-analyzer-core.NonNullParamChecker": 20,
+    "clang-analyzer-core.NullDereference": 7,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 1,
+    "clang-analyzer-core.uninitialized.Assign": 1,
+    "clang-analyzer-deadcode.DeadStores": 1,
+    "clang-analyzer-optin.performance.Padding": 1,
+    "clang-analyzer-optin.portability.UnixAPI": 3,
+    "clang-analyzer-security.ArrayBound": 4,
+    "clang-analyzer-unix.Malloc": 1,
+    "clang-analyzer-unix.StdCLibraryFunctions": 2,
+    "clang-analyzer-unix.Stream": 3
+  },
+  "third_party/colibri/c/kv_image_key.h": {
+    "bugprone-sizeof-expression": 1,
+    "clang-analyzer-core.uninitialized.Assign": 1
+  },
+  "third_party/colibri/c/kv_persist.h": {
+    "bugprone-suspicious-string-compare": 2
+  },
+  "third_party/colibri/c/kv_prefix.h": {
+    "clang-analyzer-optin.taint.TaintedAlloc": 1,
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/laya.c": {
+    "bugprone-suspicious-string-compare": 5,
+    "bugprone-unsafe-functions": 1,
+    "clang-analyzer-core.NonNullParamChecker": 1,
+    "clang-analyzer-core.NullDereference": 3,
+    "clang-analyzer-security.ArrayBound": 8,
+    "clang-analyzer-unix.Errno": 1
+  },
+  "third_party/colibri/c/lfm3_vision.h": {
+    "bugprone-integer-division": 1
+  },
+  "third_party/colibri/c/lora.h": {
+    "bugprone-misplaced-widening-cast": 2,
+    "bugprone-suspicious-string-compare": 2,
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/matmul_f32.h": {
+    "clang-analyzer-security.ArrayBound": 2
+  },
+  "third_party/colibri/c/mimo.c": {
+    "bugprone-suspicious-string-compare": 1,
+    "clang-analyzer-core.CallAndMessage": 2,
+    "clang-analyzer-core.NullDereference": 4,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 1,
+    "clang-analyzer-core.uninitialized.Assign": 1,
+    "clang-analyzer-deadcode.DeadStores": 1,
+    "clang-analyzer-optin.taint.TaintedAlloc": 1,
+    "clang-analyzer-security.ArrayBound": 26,
+    "clang-analyzer-unix.Malloc": 1,
+    "clang-analyzer-unix.StdCLibraryFunctions": 1
+  },
+  "third_party/colibri/c/olmoe.c": {
+    "clang-analyzer-core.NonNullParamChecker": 16,
+    "clang-analyzer-core.NullDereference": 3,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 1,
+    "clang-analyzer-core.uninitialized.Assign": 1,
+    "clang-analyzer-deadcode.DeadStores": 1,
+    "clang-analyzer-optin.performance.Padding": 2,
+    "clang-analyzer-optin.portability.UnixAPI": 1,
+    "clang-analyzer-optin.taint.TaintedAlloc": 1,
+    "clang-analyzer-security.ArrayBound": 2
+  },
+  "third_party/colibri/c/oracle.h": {
+    "bugprone-suspicious-string-compare": 1
+  },
+  "third_party/colibri/c/own_file.h": {
+    "bugprone-not-null-terminated-result": 1
+  },
+  "third_party/colibri/c/park.h": {
+    "clang-analyzer-core.uninitialized.Branch": 1,
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/pin_pool.h": {
+    "clang-analyzer-optin.portability.UnixAPI": 1
+  },
+  "third_party/colibri/c/prefix_store.h": {
+    "bugprone-suspicious-string-compare": 2,
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/qi_gemm.h": {
+    "clang-analyzer-core.uninitialized.Assign": 2,
+    "clang-analyzer-security.ArrayBound": 2
+  },
+  "third_party/colibri/c/qpack.c": {
+    "bugprone-not-null-terminated-result": 1
+  },
+  "third_party/colibri/c/quant.h": {
+    "clang-analyzer-core.CallAndMessage": 1,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 2,
+    "clang-analyzer-core.uninitialized.Assign": 3,
+    "clang-analyzer-security.ArrayBound": 10
+  },
+  "third_party/colibri/c/qwen36.c": {
+    "bugprone-branch-clone": 2,
+    "bugprone-macro-parentheses": 1,
+    "bugprone-suspicious-string-compare": 11,
+    "clang-analyzer-core.NonNullParamChecker": 20,
+    "clang-analyzer-core.NullDereference": 16,
+    "clang-analyzer-core.NullPointerArithm": 7,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 2,
+    "clang-analyzer-core.uninitialized.Assign": 9,
+    "clang-analyzer-core.uninitialized.Branch": 4,
+    "clang-analyzer-deadcode.DeadStores": 1,
+    "clang-analyzer-optin.performance.Padding": 1,
+    "clang-analyzer-optin.portability.UnixAPI": 6,
+    "clang-analyzer-optin.taint.TaintedAlloc": 3,
+    "clang-analyzer-security.ArrayBound": 11,
+    "clang-analyzer-unix.Malloc": 4,
+    "clang-analyzer-unix.StdCLibraryFunctions": 2,
+    "clang-analyzer-unix.Stream": 1
+  },
+  "third_party/colibri/c/qwen36_dense_file.h": {
+    "bugprone-suspicious-string-compare": 3
+  },
+  "third_party/colibri/c/qwen36_expert_convert.h": {
+    "bugprone-casting-through-void": 3
+  },
+  "third_party/colibri/c/qwen36_expert_file.h": {
+    "bugprone-suspicious-string-compare": 1
+  },
+  "third_party/colibri/c/qwen36_expert_source.h": {
+    "bugprone-misplaced-widening-cast": 1
+  },
+  "third_party/colibri/c/qwen36_mtp.h": {
+    "bugprone-suspicious-string-compare": 1,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 1,
+    "clang-analyzer-core.uninitialized.Assign": 1
+  },
+  "third_party/colibri/c/qwen38.c": {
+    "bugprone-branch-clone": 1,
+    "bugprone-misplaced-widening-cast": 3,
+    "bugprone-not-null-terminated-result": 3,
+    "bugprone-suspicious-string-compare": 11,
+    "clang-analyzer-core.NonNullParamChecker": 1,
+    "clang-analyzer-core.NullDereference": 6,
+    "clang-analyzer-optin.portability.UnixAPI": 1,
+    "clang-analyzer-optin.taint.TaintedAlloc": 1,
+    "clang-analyzer-security.ArrayBound": 3,
+    "clang-analyzer-unix.Malloc": 1,
+    "clang-analyzer-unix.StdCLibraryFunctions": 2
+  },
+  "third_party/colibri/c/qwen38_core.h": {
+    "bugprone-suspicious-realloc-usage": 1,
+    "bugprone-suspicious-string-compare": 13,
+    "bugprone-unsafe-functions": 1,
+    "clang-analyzer-core.CallAndMessage": 2,
+    "clang-analyzer-optin.performance.Padding": 1,
+    "clang-analyzer-optin.portability.UnixAPI": 1,
+    "clang-analyzer-optin.taint.TaintedAlloc": 1
+  },
+  "third_party/colibri/c/qwenimage.c": {
+    "bugprone-branch-clone": 1,
+    "bugprone-suspicious-string-compare": 2,
+    "clang-analyzer-core.CallAndMessage": 1,
+    "clang-analyzer-core.NonNullParamChecker": 2,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 3,
+    "clang-analyzer-core.uninitialized.Assign": 2,
+    "clang-analyzer-security.ArrayBound": 19,
+    "clang-analyzer-unix.Malloc": 1,
+    "clang-analyzer-unix.StdCLibraryFunctions": 1
+  },
+  "third_party/colibri/c/qwenimage_encoder.h": {
+    "bugprone-unsafe-functions": 1,
+    "clang-analyzer-unix.Malloc": 6
+  },
+  "third_party/colibri/c/qwenimage_vae.h": {
+    "clang-analyzer-core.DivideZero": 1,
+    "clang-analyzer-unix.Malloc": 2
+  },
+  "third_party/colibri/c/qwenimage_vision.h": {
+    "bugprone-suspicious-string-compare": 2,
+    "clang-analyzer-security.ArrayBound": 2
+  },
+  "third_party/colibri/c/rans.h": {
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/route_trace.h": {
+    "bugprone-unsafe-functions": 1,
+    "clang-analyzer-security.ArrayBound": 2,
+    "clang-analyzer-unix.Errno": 1
+  },
+  "third_party/colibri/c/sample.h": {
+    "clang-analyzer-core.NonNullParamChecker": 1
+  },
+  "third_party/colibri/c/schema_gbnf.h": {
+    "bugprone-suspicious-string-compare": 3
+  },
+  "third_party/colibri/c/segment_runtime.c": {
+    "clang-analyzer-core.DivideZero": 1
+  },
+  "third_party/colibri/c/spec_draft.h": {
+    "bugprone-suspicious-string-compare": 1,
+    "clang-analyzer-core.CallAndMessage": 1
+  },
+  "third_party/colibri/c/st.h": {
+    "bugprone-suspicious-string-compare": 2,
+    "clang-analyzer-core.CallAndMessage": 1,
+    "clang-analyzer-core.NonNullParamChecker": 1,
+    "clang-analyzer-core.NullDereference": 7,
+    "clang-analyzer-security.ArrayBound": 5
+  },
+  "third_party/colibri/c/st_gguf.h": {
+    "bugprone-suspicious-string-compare": 3
+  },
+  "third_party/colibri/c/stop_ids.h": {
+    "clang-analyzer-security.ArrayBound": 1
+  },
+  "third_party/colibri/c/telemetry.h": {
+    "clang-analyzer-optin.portability.UnixAPI": 1
+  },
+  "third_party/colibri/c/tok.h": {
+    "clang-analyzer-security.ArrayBound": 2
+  },
+  "third_party/colibri/c/tools/bench_dsv4_head_batch.c": {
+    "bugprone-suspicious-include": 1
+  },
+  "third_party/colibri/c/tools/bench_fp4_matmul.c": {
+    "clang-analyzer-core.uninitialized.Assign": 1,
+    "clang-analyzer-unix.Malloc": 2,
+    "clang-analyzer-unix.Stream": 1
+  },
+  "third_party/colibri/c/tools/check_glm53_container.c": {
+    "clang-analyzer-core.CallAndMessage": 1,
+    "clang-analyzer-security.ArrayBound": 1,
+    "clang-analyzer-unix.Malloc": 1
+  },
+  "third_party/colibri/c/tools/qwen36_canonical.c": {
+    "bugprone-suspicious-include": 1
+  },
+  "third_party/colibri/c/tui.c": {
+    "bugprone-branch-clone": 4,
+    "bugprone-command-processor": 3,
+    "bugprone-macro-parentheses": 2,
+    "bugprone-not-null-terminated-result": 1,
+    "bugprone-signal-handler": 1,
+    "bugprone-suspicious-string-compare": 3,
+    "clang-analyzer-core.NonNullParamChecker": 1,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 2,
+    "clang-analyzer-security.ArrayBound": 19,
+    "clang-analyzer-unix.Stream": 1
+  },
+  "third_party/maya/include/maya/kernels/cpu/pool.hpp": {
+    "clang-analyzer-optin.performance.Padding": 1
+  },
+  "third_party/maya/include/maya/platform/env_alias.hpp": {
+    "bugprone-throwing-static-initialization": 1
+  },
+  "third_party/maya/src/artifact/gguf_reader.cpp": {
+    "bugprone-exception-escape": 1,
+    "bugprone-nondeterministic-pointer-iteration-order": 1
+  },
+  "third_party/maya/src/artifact/gguf_reader_test.cpp": {
+    "bugprone-exception-escape": 1
+  },
+  "third_party/maya/src/core/glm_cpu_bench.cpp": {
+    "bugprone-exception-escape": 1
+  },
+  "third_party/maya/src/core/glm_dsa_prompt_plan.cpp": {
+    "bugprone-misplaced-widening-cast": 2
+  },
+  "third_party/maya/src/core/glm_dsa_spec.cpp": {
+    "bugprone-throwing-static-initialization": 1
+  },
+  "third_party/maya/src/core/glm_heat_evict.cpp": {
+    "bugprone-incorrect-roundings": 1
+  },
+  "third_party/maya/src/core/glm_ngram_draft.cpp": {
+    "bugprone-exception-escape": 1
+  },
+  "third_party/maya/src/core/load_main.cpp": {
+    "bugprone-exception-escape": 1
+  },
+  "third_party/maya/src/ds4/ds4_lane_parity.cpp": {
+    "bugprone-random-generator-seed": 1,
+    "bugprone-suspicious-memory-comparison": 1,
+    "clang-analyzer-core.UndefinedBinaryOperatorResult": 1
+  },
+  "third_party/maya/src/hy4/hy4_lane.cpp": {
+    "bugprone-misplaced-widening-cast": 3,
+    "clang-analyzer-optin.performance.Padding": 1
+  },
+  "third_party/maya/src/ik2/ik2_cpu.cpp": {
+    "bugprone-macro-parentheses": 1,
+    "bugprone-throwing-static-initialization": 1
+  },
+  "third_party/maya/src/kernels/cpu/exl3_cpu.cpp": {
+    "bugprone-misplaced-widening-cast": 2,
+    "bugprone-suspicious-memory-comparison": 1
+  },
+  "third_party/maya/src/kernels/cpu/exl3_cpu_bench.cpp": {
+    "bugprone-exception-escape": 1,
+    "bugprone-misplaced-widening-cast": 5
+  },
+  "third_party/maya/src/kernels/cpu/expert_multi_test.cpp": {
+    "bugprone-exception-escape": 1,
+    "bugprone-random-generator-seed": 1,
+    "bugprone-suspicious-memory-comparison": 1
+  },
+  "third_party/maya/src/kernels/cpu/expert_parity.cpp": {
+    "bugprone-exception-escape": 1,
+    "bugprone-random-generator-seed": 1
+  },
+  "third_party/maya/src/kernels/cpu/iq2v_rows_z.cpp": {
+    "bugprone-suspicious-include": 1
+  },
+  "third_party/maya/src/kernels/cpu/iq3v_rows_z.cpp": {
+    "bugprone-suspicious-include": 1
+  },
+  "third_party/maya/src/kernels/cpu/iq_avx2.cpp": {
+    "bugprone-macro-parentheses": 2,
+    "clang-analyzer-core.NonNullParamChecker": 2
+  },
+  "third_party/maya/src/kernels/cpu/iq_avx512.cpp": {
+    "bugprone-macro-parentheses": 1,
+    "bugprone-throwing-static-initialization": 1
+  },
+  "third_party/maya/src/kernels/cpu/pool_stress.cpp": {
+    "bugprone-exception-escape": 1,
+    "bugprone-random-generator-seed": 1
+  },
+  "third_party/maya/src/kernels/cpu/pool_test.cpp": {
+    "bugprone-exception-escape": 1,
+    "bugprone-random-generator-seed": 1,
+    "bugprone-suspicious-memory-comparison": 3
+  },
+  "third_party/maya/src/metal/main.cpp": {
+    "bugprone-exception-escape": 1
+  },
+  "third_party/maya/src/metal/metal_mm3_test.cpp": {
+    "bugprone-exception-escape": 1,
+    "clang-analyzer-unix.Stream": 2
+  },
+  "third_party/maya/src/metal/metal_model_test.cpp": {
+    "bugprone-exception-escape": 1
+  },
+  "third_party/maya/src/metal/metal_sampler_test.cpp": {
+    "bugprone-exception-escape": 1,
+    "bugprone-random-generator-seed": 1
+  },
+  "third_party/maya/src/metal/mm3_main.cpp": {
+    "bugprone-exception-escape": 1
+  },
+  "third_party/maya/src/metal/serve.cpp": {
+    "clang-analyzer-unix.Stream": 1
+  },
+  "third_party/maya/src/mm3/mm3_cpu.cpp": {
+    "bugprone-misplaced-widening-cast": 1
+  },
+  "third_party/maya/src/mm3/mm3_cpu_gg.cpp": {
+    "bugprone-misplaced-widening-cast": 1
+  },
+  "third_party/maya/src/ngram/ple_reader.cpp": {
+    "bugprone-exception-escape": 1,
+    "bugprone-incorrect-roundings": 1
+  },
+  "third_party/maya/src/ngram/ple_reader_test.cpp": {
+    "bugprone-exception-escape": 1,
+    "bugprone-random-generator-seed": 2
+  },
+  "third_party/maya/src/plan/plan_main.cpp": {
+    "bugprone-exception-escape": 1
+  },
+  "third_party/maya/src/prefill/failure_test.cpp": {
+    "bugprone-exception-escape": 1
+  },
+  "third_party/maya/src/program/conv_cache_test.cpp": {
+    "bugprone-exception-escape": 1
+  },
+  "third_party/maya/src/spec/draft_cost_test.cpp": {
+    "bugprone-exception-escape": 1,
+    "bugprone-random-generator-seed": 2
+  },
+  "third_party/maya/src/spec/suffix_drafter_test.cpp": {
+    "bugprone-exception-escape": 1
+  },
+  "third_party/maya/third_party/ggml/ggml-common.h": {
+    "bugprone-macro-parentheses": 1
+  }
+}

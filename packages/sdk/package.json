@@ -1,0 +1,32 @@
+{
+  "name": "@webfrontier/sdk",
+  "version": "0.1.0",
+  "description": "Run frontier MoE models locally in the browser: Colibri (CPU, streamed experts) and Maya (WebGPU, tiered experts) WebAssembly engines, a router, sources and storage. Zero dependencies.",
+  "license": "Apache-2.0",
+  "files": [
+    "dist",
+    "wasm"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./router": {
+      "types": "./dist/router.d.ts",
+      "default": "./dist/router.js"
+    },
+    "./tokenizer": {
+      "types": "./dist/tokenizer.d.ts",
+      "default": "./dist/tokenizer.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.ts"
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.zig-cache/
+zig-out/
+target/
+.venv/
+*.wasm
+!packages/sdk/test/fixtures/*.wasm
+packages/sdk/src/generated/
+tools/oracle/out/
+third_party/
+design/

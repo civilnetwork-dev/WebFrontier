@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ui",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@webfrontier/ui", "dev", "--port", "5173", "--strictPort"],
+      "port": 5173
+    },
+    {
+      "name": "helper",
+      "runtimeExecutable": "target/release/webfrontier-server.exe",
+      "runtimeArgs": ["--models", "tools/oracle/out/models"],
+      "port": 7878
+    },
+    {
+      "name": "helper-fixtures",
+      "runtimeExecutable": "target/release/webfrontier-server.exe",
+      "runtimeArgs": ["--models", "tools/oracle/out/models", "--listen", "127.0.0.1:7879"],
+      "port": 7879
+    }
+  ]
+}

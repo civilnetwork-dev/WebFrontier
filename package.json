@@ -1,0 +1,28 @@
+{
+  "name": "webfrontier",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm build:engines && pnpm -r build",
+    "build:engines": "zig build -Doptimize=ReleaseFast --prefix packages/sdk",
+    "dev": "pnpm --filter @webfrontier/ui dev",
+    "test": "zig build test && pnpm -r test && cargo test --workspace && node --test tools/c-quality.test.mjs",
+    "typecheck": "pnpm -r typecheck",
+    "fmt": "oxfmt && zig fmt build.zig engines && cargo fmt --all && node tools/c-quality.mjs fmt",
+    "fmt:check": "oxfmt --check && zig fmt --check build.zig engines && cargo fmt --all --check && node tools/c-quality.mjs fmt-check",
+    "lint": "oxlint && fallow && cargo clippy --workspace --all-targets -- -D warnings && node tools/c-quality.mjs lint",
+    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@webgpu/types": "^0.1.74",
+    "fallow": "^3.52.0",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.18.0"
+}

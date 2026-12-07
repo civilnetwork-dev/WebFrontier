@@ -1,0 +1,22 @@
+# Colibri's own .clang-format at the pinned commit, plus StatementMacros: macros invoked as whole
+# statements without a trailing `;`. Undeclared, clang-format chains them onto one line and never
+# reaches a fixed point.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+BreakBeforeBraces: Attach
+PointerAlignment: Right
+SpaceAfterCStyleCast: false
+SortIncludes: false
+StatementMacros:
+  [
+    ATTN_CORE, BD_BK_CASE, BD_G8_CASE, BD_I8_CASE, BD_MOE_TYPES, BD_R8_CASE, CG_KDA, CKR, COLI_CPU_NEED,
+    COLI_VK_FUNCS, DECLARE_OPEN_WRAPPER, GQ_DOT_SB256, GQ_DOT_SBK, GQ_DOT_SBK_512, GQ_DOT_SBV, GQ_DOT_SBV_512,
+    GQ_F8R, GQ_F8_ACC16, GQ_F8_ACC32, GQ_FMA2V, GQ_R16H_ACC16, GQ_R16H_ACC16B, GQ_R16H_ACC32, GQ_R16H_ROWS_FN,
+    GQ_R16_ACC16, GQ_R16_ACC32, GQ_R16_ROWS_FN, HCG_BT, HCG_BTF, Q36_DOT_ROWS, Q36_EXPERT_GQ_VEC,
+    Q36_EXPERT_MM_DIRECT_SWITCH, Q36_EXPERT_MM_SWITCH, Q36_GQE_MM_DIRECT_SWITCH, Q36_GQE_MM_SWITCH,
+    Q38CC_LANE_BUFS, RESOLVE, RESOLVE_OPT, X,
+  ]

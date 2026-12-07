@@ -1,0 +1,20 @@
+# Project Maya ships no .clang-format. This matches its prevailing hand style (4-space indent,
+# 120 columns, `T* p`, flush access specifiers), so a format pass changes layout, not conventions.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+PointerAlignment: Left
+AccessModifierOffset: -4
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+# Include order can change meaning in this code base (config macros before kernels).
+SortIncludes: Never
+# Macros invoked as whole statements without a trailing `;`. Undeclared, clang-format chains them
+# onto one line and never reaches a fixed point.
+StatementMacros:
+  [
+    BENCH_DN, BENCH_GU, DS4_IQ_SWITCH, DS4_IQ_SWITCH_EXP, DS4_IQ_SWITCH_MV, EXL3_CASE, EXL3_HALF, EXL3_LANE_K2, GF_CASE, GF_CASE_NT,
+    GLMD_MV_F, GLMD_NW2, GLMD_T, GLMF_DN, GLMF_DNM, GLMF_DNW, GLMF_GU, GLMF_GUM, GLMF_GUW, GLMF_IQ_F, GLMF_WDN,
+    GLMF_WGU, IK2_COLSX, IK2_SUB, IQ256_TYPES, IQ512_TYPES, MAYA_GU_HALF, MC_CASE, MM3_ATTN, MX_CASE,
+  ]

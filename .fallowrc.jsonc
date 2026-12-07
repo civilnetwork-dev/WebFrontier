@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  // The SDK is published: its entry exports and Session methods are public API.
+  "publicPackages": ["@webfrontier/sdk"],
+  // Toolchains installed on the system, not from npm.
+  "ignoreBinaries": ["zig"],
+  // The download service worker is registered by URL (navigator.serviceWorker.register).
+  "entry": ["packages/ui/public/download-worker.js"],
+  "ignorePatterns": ["third_party/**", "tools/oracle/out/**"],
+  // Complexity is reported, not gated: the Jinja interpreter, the router's estimator and the
+  // GPU executor branch on formats and syntax by nature. Dead code and duplication still fail.
+  "rules": {
+    "complexity-cyclomatic": "warn",
+    "complexity-cognitive": "warn",
+    "complexity-crap": "warn",
+    "complexity-file-lines": "warn",
+  },
+}

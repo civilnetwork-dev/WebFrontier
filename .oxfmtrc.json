@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/generated/**",
+    "third_party/**",
+    "tools/oracle/out/**",
+    "pnpm-lock.yaml"
+  ]
+}

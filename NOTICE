@@ -1,0 +1,18 @@
+WebFrontier
+Copyright 2026 The WebFrontier authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The Colibri engine (engines/colibri, engines/core) is a WebAssembly port of
+Colibri (https://github.com/JustVugg/colibri), which carries this notice:
+
+  colibri
+  Copyright 2026 Vincenzo Fornaro
+
+  Licensed under the Apache License, Version 2.0.
+
+The Maya engine (engines/maya, engines/core, packages/sdk/src/gpu.ts) is a
+WebAssembly and WebGPU port of Project Maya (https://github.com/mw00/project-maya),
+MIT licensed.
+
+Third-party components and their licenses are listed in THIRD_PARTY_NOTICES.md.

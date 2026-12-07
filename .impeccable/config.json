@@ -1,0 +1,15 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": ["third_party/maya/serve/web/app.css"],
+        "createdAt": "2026-12-05T03:11:16.527Z",
+        "reason": "assistant: third_party/maya is a pinned, gitignored upstream Project Maya checkout, not WebFrontier's UI; its CSS is not ours to restyle"
+      }
+    ]
+  }
+}
