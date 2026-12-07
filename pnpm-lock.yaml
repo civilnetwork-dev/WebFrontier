@@ -202,12 +202,12 @@ importers:
         specifier: ^2.0.4
         version: 2.0.4
     devDependencies:
+      '@solidjs/vite-plugin':
+        specifier: 3.0.1
+        version: 3.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)(vite@8.4.1(@types/node@26.6.11))
       vite:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@26.6.11)
-      vite-plugin-solid:
-        specifier: 3.0.0-next.27
-        version: 3.0.0-next.27(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)(vite@8.4.1(@types/node@26.6.11))
 
 packages:
 
@@ -1137,9 +1137,6 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
-  vite-plugin-solid@3.0.0-next.27:
-    resolution: {integrity: sha512-bDzjIIplkSDH73BiGP9pbPR3ZnjeUA18SAYugLhqDCy4u0bl3qdrETstxrXuo2vHXLB0VD9rvOr0iesZBBul4Q==}
-
   vite@8.4.1:
     resolution: {integrity: sha512-2bl8n3+GkKBKQQR8CZC+t+3NvjWCBNh9S0Dbfu7hr7+Jjeg71jcZk7uKF6mo8GZXjIws+Nl6jhvAfHUO320VuQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -1892,18 +1889,6 @@ snapshots:
       '@typescript/typescript-win32-x64': 7.0.2
 
   undici-types@8.9.0: {}
-
-  vite-plugin-solid@3.0.0-next.27(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)(vite@8.4.1(@types/node@26.6.11)):
-    dependencies:
-      '@solidjs/vite-plugin': 3.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)(vite@8.4.1(@types/node@26.6.11))
-    transitivePeerDependencies:
-      - '@babel/core'
-      - '@solidjs/babel-plugin'
-      - '@solidjs/start-devtools'
-      - '@solidjs/web'
-      - '@testing-library/jest-dom'
-      - solid-js
-      - vite
 
   vite@8.4.1(@types/node@26.6.11):
     dependencies:

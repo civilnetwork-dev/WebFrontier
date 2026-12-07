@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 
 // The engines run on shared-memory threads, which need a cross-origin isolated page.
 const isolation = {
