@@ -3,6 +3,7 @@
  * server), IndexedDB, a folder on disk (File System Access) or files from a folder input.
  * Every source lists its files with sizes and reads ranges; nothing touches localStorage.
  */
+import { cacheRanges } from "./range-cache.ts";
 import { chunkBlob, ensurePermission, getHandle, getModel, idbChunkSize } from "./storage.ts";
 import type { FileMeta, SourceDesc } from "./types.ts";
 
@@ -10,6 +11,8 @@ export interface Range {
   file: number;
   offset: number;
   len: number;
+  /** A routed expert or n-gram row, read only when tokens ask for it: the range cache drops these first. */
+  onDemand?: boolean;
 }
 
 export interface Reader {
@@ -20,6 +23,8 @@ export interface Reader {
   read(ranges: Range[], sink: (index: number, bytes: Uint8Array) => void): Promise<void>;
   /** A short, human-readable description of where bytes come from. */
   readonly origin: string;
+  /** The same files straight from the network, past the cache of streamed ranges. */
+  readonly uncached?: Reader;
 }
 
 /** Files a model needs: weights, configs, tokenizer and chat template. */
@@ -39,16 +44,18 @@ export async function openReader(src: SourceDesc): Promise<Reader> {
     case "hf": {
       const rev = src.revision ?? "main";
       const files = await listHf(src.repo, rev, src.include);
-      return httpReader(
-        `https://huggingface.co/${src.repo}/resolve/${rev}/`,
-        files,
-        false,
-        `huggingface.co/${src.repo}`,
+      return cacheRanges(
+        httpReader(
+          `https://huggingface.co/${src.repo}/resolve/${rev}/`,
+          files,
+          false,
+          `huggingface.co/${src.repo}`,
+        ),
       );
     }
     case "url": {
       const base = src.base.endsWith("/") ? src.base : `${src.base}/`;
-      if (src.files) return httpReader(base, src.files, false, new URL(base).host);
+      if (src.files) return cacheRanges(httpReader(base, src.files, false, new URL(base).host));
       const res = await fetch(base, { headers: { accept: "application/json" } });
       if (!res.ok) throw new Error(`${base}: ${res.status}`);
       const listing = (await res.json()) as { files: FileMeta[]; batch?: boolean };
@@ -93,10 +100,14 @@ export async function listHf(
       type: string;
       path: string;
       size: number;
-      lfs?: { size: number };
+      lfs?: { oid: string; size: number };
     }[]) {
       if (e.type === "file" && isModelFile(e.path))
-        out.push({ name: e.path, size: e.lfs?.size ?? e.size });
+        out.push({
+          name: e.path,
+          size: e.lfs?.size ?? e.size,
+          ...(e.lfs && { sha256: e.lfs.oid }),
+        });
     }
     url = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get("link") ?? "")?.[1] ?? null;
   }

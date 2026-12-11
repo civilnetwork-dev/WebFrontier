@@ -14,6 +14,10 @@ pub const ReadReq = extern struct {
     dst: u64,
 };
 
+/// ReadReq.flags: a routed expert or n-gram table row, read only when tokens ask for it. All else
+/// is read by every session, so the host's cache of streamed ranges keeps it longest.
+pub const on_demand: u32 = 1;
+
 extern fn host_file_count() u32;
 extern fn host_file_name(index: u32, buf: [*]u8, cap: u32) u32;
 extern fn host_file_size(index: u32) u64;

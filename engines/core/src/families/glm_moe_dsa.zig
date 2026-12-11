@@ -19,6 +19,7 @@ const quant = @import("../quant.zig");
 const simd = @import("../simd.zig");
 const pool = @import("../pool.zig");
 const gpu = @import("../gpu.zig");
+const pager = @import("../pager.zig");
 
 const Mat = model.Mat;
 const max_latent = 8192;
@@ -186,7 +187,7 @@ pub const Dsa = struct {
         var b: [192]u8 = undefined;
         const pooled = self.group > 1;
         const has_kvb = m.has(try std.fmt.bufPrint(&b, "{s}.kv_b_proj.weight", .{pre}));
-        return .{
+        const a: Attn = .{
             .q_a = try m.mat(try std.fmt.bufPrint(&b, "{s}.q_a_proj.weight", .{pre})),
             .q_a_b = try m.optVec(try std.fmt.bufPrint(&b, "{s}.q_a_proj.bias", .{pre})),
             .q_a_norm = try m.vec(try std.fmt.bufPrint(&b, "{s}.q_a_layernorm.weight", .{pre})),
@@ -217,6 +218,9 @@ pub const Dsa = struct {
                 .keys = try gpa.alloc(f32, (self.max_ctx / self.group + 1) * ihd),
             } else null,
         };
+        // Every head reads its own rows of these at once.
+        for ([_]?Mat{ a.kv_b, a.k_b, a.v_b }) |w| if (w) |x| pager.reserve(x, x.rows);
+        return a;
     }
 
     const ScoreCtx = struct { self: *Dsa, keys: []const f32 };
@@ -292,17 +296,26 @@ pub const Dsa = struct {
         self.sel = self.sel_buf[0..len];
     }
 
-    const HeadCtx = struct { self: *Dsa, a: *const Attn };
+    /// `w`: the half of kv_b a pass over the heads uses.
+    const HeadCtx = struct { self: *Dsa, a: *const Attn, w: Mat = undefined };
 
     fn headRange(ctx: HeadCtx, s: usize, e: usize) void {
         for (s..e) |h| ctx.self.attendHead(ctx.a, h);
+    }
+
+    fn headQueryRange(ctx: HeadCtx, s: usize, e: usize) void {
+        for (s..e) |h| ctx.self.headQuery(ctx.a, ctx.w, h);
+    }
+
+    fn headValueRange(ctx: HeadCtx, s: usize, e: usize) void {
+        for (s..e) |h| ctx.self.headValue(ctx.a, ctx.w, h);
     }
 
     fn headLatentRange(ctx: HeadCtx, s: usize, e: usize) void {
         for (s..e) |h| ctx.self.attendHeadLatent(ctx.a, h);
     }
 
-    /// Softmax + latent aggregation for one head once `self.qc[h]` is ready (GPU kv_b path).
+    /// Softmax + latent aggregation for one head once `self.qc[h]` is ready.
     fn attendHeadLatent(self: *Dsa, a: *const Attn, h: usize) void {
         const L = self.lora;
         const qkd = self.nope + self.rd;
@@ -323,33 +336,35 @@ pub const Dsa = struct {
         for (self.sel, sc) |t, p| simd.axpy(ctx, p, a.lat[t * L ..][0..L]);
     }
 
+    /// Head h's query in latent space: qc = k_b q, or kv_b^T q over the head's key rows.
+    fn headQuery(self: *Dsa, a: *const Attn, w: Mat, h: usize) void {
+        const L = self.lora;
+        const q = self.q[h * (self.nope + self.rd) ..][0..self.nope];
+        const qc = self.qc[h * L ..][0..L];
+        if (a.kv_b == null) {
+            for (qc, 0..) |*v, l| v.* = w.dot(h * L + l, q);
+            return;
+        }
+        var row: [max_latent]f32 = undefined;
+        @memset(qc, 0);
+        for (q, 0..) |x, i| {
+            w.dequant(h * (self.nope + self.vd) + i, 0, row[0..L]);
+            simd.axpy(qc, x, row[0..L]);
+        }
+    }
+
+    /// Head h's value out of its attended latent: att = v_b ctx.
+    fn headValue(self: *Dsa, a: *const Attn, w: Mat, h: usize) void {
+        const base = if (a.kv_b != null) h * (self.nope + self.vd) + self.nope else h * self.vd;
+        const ctx = self.ctx[h * self.lora ..][0..self.lora];
+        for (self.att[h * self.vd ..][0..self.vd], 0..) |*v, i| v.* = w.dot(base + i, ctx);
+    }
+
     /// One head over the selected positions, in latent space.
     fn attendHead(self: *Dsa, a: *const Attn, h: usize) void {
-        const L = self.lora;
-        const qkd = self.nope + self.rd;
-        const q = self.q[h * qkd ..][0..qkd];
-        const qc = self.qc[h * L ..][0..L];
-        if (a.kv_b) |kvb| {
-            const base = h * (self.nope + self.vd);
-            var row: [max_latent]f32 = undefined;
-            @memset(qc, 0);
-            for (0..self.nope) |i| {
-                kvb.dequant(base + i, 0, row[0..L]);
-                simd.axpy(qc, q[i], row[0..L]);
-            }
-            self.attendHeadLatent(a, h);
-            const ctx = self.ctx[h * L ..][0..L];
-            const att = self.att[h * self.vd ..][0..self.vd];
-            for (att, 0..) |*v, i| v.* = kvb.dot(base + self.nope + i, ctx);
-        } else {
-            const kb = a.k_b.?;
-            const vb = a.v_b.?;
-            for (qc, 0..) |*v, l| v.* = kb.dot(h * L + l, q[0..self.nope]);
-            self.attendHeadLatent(a, h);
-            const ctx = self.ctx[h * L ..][0..L];
-            const att = self.att[h * self.vd ..][0..self.vd];
-            for (att, 0..) |*v, i| v.* = vb.dot(h * self.vd + i, ctx);
-        }
+        self.headQuery(a, a.kv_b orelse a.k_b.?, h);
+        self.attendHeadLatent(a, h);
+        self.headValue(a, a.kv_b orelse a.v_b.?, h);
         if (a.gate != null) for (self.att[h * self.vd ..][0..self.vd], self.gate[h * self.vd ..][0..self.vd]) |*v, g| {
             v.* *= kernels.sigmoid(g);
         };
@@ -465,11 +480,13 @@ pub const Dsa = struct {
 
     /// Every head over the positions in `self.sel`, then the output projection.
     pub fn attendSelected(self: *Dsa, a: *Attn, _: []const f32, out: []f32) void {
-        const kvb_gpu = if (a.kv_b) |kvb| kvb.gpu != 0 else (a.k_b.?.gpu != 0 and a.v_b.?.gpu != 0);
-        if (gpu.enabled and kvb_gpu) {
-            self.runGpuKvB(a, true);
+        const kb = a.kv_b orelse a.k_b.?;
+        const vb = a.kv_b orelse a.v_b.?;
+        if (kb.gpu != 0 or vb.gpu != 0 or kb.page != null or vb.page != null) {
+            // Each half where its matrix is: VRAM or RAM can run out between k_b and v_b.
+            if (gpu.enabled and kb.gpu != 0) self.runGpuKvB(a, true) else pool.parallelFor(self.n_head, 1, HeadCtx{ .self = self, .a = a, .w = pager.whole(kb) }, headQueryRange);
             pool.parallelFor(self.n_head, 1, HeadCtx{ .self = self, .a = a }, headLatentRange);
-            self.runGpuKvB(a, false);
+            if (gpu.enabled and vb.gpu != 0) self.runGpuKvB(a, false) else pool.parallelFor(self.n_head, 1, HeadCtx{ .self = self, .a = a, .w = pager.whole(vb) }, headValueRange);
             if (a.gate != null) for (self.att[0 .. self.n_head * self.vd], self.gate[0 .. self.n_head * self.vd]) |*v, g| {
                 v.* *= kernels.sigmoid(g);
             };

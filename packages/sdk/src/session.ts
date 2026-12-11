@@ -6,7 +6,6 @@ import type { Backend, GenerateResult } from "./backend.ts";
 import { ggufTokenizer, readGguf } from "./gguf.ts";
 import { openNative } from "./native.ts";
 import {
-  estimate,
   measureDownlink,
   plan as makePlan,
   probeHardware,
@@ -148,26 +147,28 @@ export class Session {
         ...(o.native && { native: o.native }),
         ...(o.settings?.engine && { engine: o.settings.engine }),
       }));
+    const { gpuBytes, maxCtx } = o.settings ?? {};
+    // A plan for the helper is no use without a model in its library: let the router pick again.
+    const engine =
+      o.settings?.engine ?? (plan.engine === "native" && !o.native ? undefined : plan.engine);
+    // Memory is split anew around an engine, context or VRAM budget the caller sets.
     const effectivePlan =
-      plan.engine === "native" && !o.native && o.settings?.engine !== "native"
-        ? makePlan(plan.profile, plan.hardware, { sourceKind: o.source.kind, nativeModel: false })
+      engine !== plan.engine || gpuBytes !== undefined || maxCtx !== undefined
+        ? makePlan(plan.profile, plan.hardware, {
+            sourceKind: o.source.kind,
+            nativeModel: Boolean(o.native),
+            ...(engine && { engine }),
+            ...(gpuBytes !== undefined && { gpuBytes }),
+            ...(maxCtx !== undefined && { maxCtx }),
+          })
         : plan;
     const settings: Settings = {
       ...effectivePlan.settings,
       ...o.settings,
       sampling: { ...effectivePlan.settings.sampling, ...o.settings?.sampling },
     };
-    // The router falls back to Colibri when nothing fits; re-check when the caller overrode VRAM/context.
-    const estimates =
-      o.settings?.gpuBytes !== undefined || o.settings?.maxCtx !== undefined
-        ? estimate(effectivePlan.profile, effectivePlan.hardware, {
-            sourceKind: o.source.kind,
-            nativeModel: Boolean(o.native),
-            maxCtx: settings.maxCtx,
-            gpuBytes: settings.gpuBytes,
-          })
-        : effectivePlan.estimates;
-    const est = estimates.find((e) => e.engine === settings.engine);
+    // The router falls back to Colibri when nothing fits.
+    const est = effectivePlan.estimates.find((e) => e.engine === settings.engine);
     if (settings.engine !== "native" && est && !est.feasible)
       throw new Error(
         `This model can't run in the browser here: ${est.reasons[0]}. Run it with the native helper instead.`,
@@ -294,7 +295,11 @@ export class Session {
         else await new Promise<void>((r) => (wake = r));
       }
       opts.signal?.removeEventListener("abort", onAbort);
-      const res = await run;
+      // A failed token leaves recurrent state half advanced: start over rather than build on it.
+      const res = await run.catch(async (err: unknown) => {
+        await this.reset().catch(() => {});
+        throw err;
+      });
       this.#cached = [...tokens, ...generated].slice(0, res.forwarded);
       this.#last = {
         ...res.stats,

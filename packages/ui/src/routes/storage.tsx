@@ -1,4 +1,4 @@
-import type { StoredModel } from "@webfrontier/sdk";
+import { clearRangeCache, type StoredModel } from "@webfrontier/sdk";
 import { useNavigate } from "@tanstack/solid-router";
 import { For, Show, createSignal } from "solid-js";
 import { message, useApp } from "../app.tsx";
@@ -60,6 +60,10 @@ export function StoragePage() {
                 <dt>Share used</dt>
                 <dd class="num">{percent(s().usage, s().quota)}</dd>
               </div>
+              <div class="mem">
+                <dt>Streamed parts</dt>
+                <dd>{bytes(s().rangeCacheBytes)}</dd>
+              </div>
               <div class={s().persisted ? "ready" : "route"}>
                 <dt>Eviction</dt>
                 <dd style={{ "font-size": "var(--step-0)" }}>
@@ -73,6 +77,23 @@ export function StoragePage() {
                 </dd>
               </div>
             </dl>
+            <Show when={s().rangeCacheBytes > 0}>
+              <div class="note">
+                Parts of models streamed from Hugging Face stay here, so opening them again
+                downloads less.{" "}
+                <button
+                  class="btn small"
+                  type="button"
+                  onClick={() =>
+                    clearRangeCache()
+                      .then(app.refreshStorage)
+                      .catch((e: unknown) => setError(message(e)))
+                  }
+                >
+                  Clear streamed parts
+                </button>
+              </div>
+            </Show>
             <Show when={!s().persisted}>
               <div class="note">
                 The browser may clear stored models when the disk runs low.{" "}

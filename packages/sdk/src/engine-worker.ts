@@ -12,6 +12,26 @@ const post = (m: EngineOut) => postMessage(m);
 let engine: Engine | undefined;
 let control: Int32Array;
 let maxCtx = 0;
+let tokenStart = 0;
+
+/**
+ * Stop was asked for and this token is slow (a model streamed from far away can take minutes for
+ * one): reads fail from here on, so the engine gives the token up instead of finishing it.
+ */
+const abandoned = () => Atomics.load(control, ABORT) === 1 && performance.now() - tokenStart > 2000;
+
+/** Run one token; false when it was abandoned, after clearing the state it left half advanced. */
+function forward(id: number, pos: number): boolean {
+  tokenStart = performance.now();
+  try {
+    engine!.forward(id, pos);
+    return true;
+  } catch (err) {
+    if (!abandoned()) throw err;
+    engine!.reset();
+    return false;
+  }
+}
 
 function sleep(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -27,7 +47,7 @@ onmessage = async (e: MessageEvent<EngineIn>) => {
           fileCount: () => m.files.length,
           fileName: (i) => m.files[i]!.name,
           fileSize: (i) => m.files[i]!.size,
-          read: (reqs, n) => call(m.box, op.read, reqs, n),
+          read: (reqs, n) => (abandoned() ? -1 : call(m.box, op.read, reqs, n)),
           // Returns as soon as the host has copied the requests; the fetches run on.
           prefetch: (reqs, n) => void call(m.box, op.prefetch, reqs, n),
           log: (level, message) => post({ type: "log", level, message }),
@@ -75,7 +95,10 @@ onmessage = async (e: MessageEvent<EngineIn>) => {
         let reason: "stop" | "length" | "abort" | "context" = "length";
         for (; pos < m.tokens.length; pos++) {
           if (Atomics.load(control, ABORT)) break;
-          en.forward(m.tokens[pos]!, pos);
+          if (!forward(m.tokens[pos]!, pos)) {
+            pos = 0; // nothing stays cached
+            break;
+          }
           en.accept(m.tokens[pos]!);
         }
         const t1 = performance.now();
@@ -100,7 +123,12 @@ onmessage = async (e: MessageEvent<EngineIn>) => {
               reason = "context";
               break;
             }
-            en.forward(id, pos++);
+            if (!forward(id, pos)) {
+              reason = "abort";
+              pos = 0;
+              break;
+            }
+            pos++;
           }
         } else reason = "abort";
         const t2 = performance.now();

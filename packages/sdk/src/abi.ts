@@ -42,6 +42,8 @@ const readReqSize = 32;
 
 export interface ReadReq {
   file: number;
+  /** host.on_demand: a routed expert or n-gram table row. */
+  onDemand: boolean;
   offset: number;
   len: number;
   dst: number;
@@ -54,6 +56,7 @@ export function decodeReadReqs(memory: WebAssembly.Memory, at: number, n: number
     const o = i * readReqSize;
     return {
       file: v.getUint32(o, true),
+      onDemand: (v.getUint32(o + 4, true) & 1) !== 0,
       offset: Number(v.getBigUint64(o + 8, true)),
       len: Number(v.getBigUint64(o + 16, true)),
       dst: Number(v.getBigUint64(o + 24, true)),
@@ -140,6 +143,7 @@ export class Engine {
   init(opts: {
     maxCtx: number;
     expertCacheBytes: number;
+    denseCacheBytes?: number;
     threads: number;
     gpuBytes?: number;
   }): void {
@@ -147,6 +151,7 @@ export class Engine {
       JSON.stringify({
         max_ctx: opts.maxCtx,
         expert_cache_bytes: opts.expertCacheBytes,
+        dense_cache_bytes: opts.denseCacheBytes ?? 0,
         threads: opts.threads,
         gpu_bytes: opts.gpuBytes ?? 0,
       }),

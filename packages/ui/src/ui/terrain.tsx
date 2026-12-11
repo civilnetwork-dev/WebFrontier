@@ -2,7 +2,7 @@
  * Expert routing drawn as terrain: MoE layers down, experts across, contour lines every tenth
  * of the peak routing count, and a survey benchmark on the hottest expert of each layer.
  */
-import { Show, createEffect, createMemo, onSettled } from "solid-js";
+import { Show, createEffect, createMemo, onSettled, untrack } from "solid-js";
 
 interface Props {
   /** Routing counts, layer-major (`layers × experts`). */
@@ -304,7 +304,7 @@ export function Terrain(props: Props) {
 
   createEffect(
     () => [shape(), props.experts] as const,
-    () => render(),
+    () => untrack(render),
   );
 
   onSettled(() => {

@@ -85,6 +85,49 @@ fn checkSplit(io: std.Io, comptime name: []const u8, dt: DType, factor: f32) !vo
         }
         try std.testing.expectApproxEqAbs(@as(f32, @floatCast(want)), w.dot(r, &x), 1e-3 * @max(1.0, @abs(@as(f32, @floatCast(want)))));
     }
+    try checkPaged(io, name, w, &x);
+}
+
+/// Left on the host and read a few rows at a time, `w` gives the same products.
+fn checkPaged(io: std.Io, comptime name: []const u8, w: core.model.Mat, x: []const f32) !void {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const gpa = arena.allocator();
+    try core.host_native.open(core.mem.gpa, io, options.fixtures ++ "/quant");
+    var t: core.index.TensorInfo = .{ .dtype = w.dtype, .ne = .{ w.cols, w.rows, 1, 1 }, .n_dims = 2, .file = 0, .offset = 0, .nbytes = w.rows * w.row_bytes };
+    for (try core.host.files(gpa)) |f| {
+        if (std.mem.eql(u8, f.name, "split_" ++ name ++ ".values")) t.file = f.index;
+        if (std.mem.eql(u8, f.name, "split_" ++ name ++ ".scales")) t.scale = .{ .file = f.index, .offset = 0, .nbytes = f.size };
+    }
+    core.pager.init(1); // as few rows at a time as share their scales
+    var p = w;
+    var lost = w;
+    try core.pager.add(gpa, &p, t);
+    t.offset = 1 << 40;
+    try core.pager.add(gpa, &lost, t);
+    core.pager.reserve(p, p.rows);
+    try core.pager.ready(gpa);
+    for (0..2) |_| { // the second token reads ahead in the first one's order
+        core.pager.begin();
+        try sameProducts(w, p, x);
+        try sameProducts(w.slice(128, 128), p.slice(128, 128), x);
+        try sameProducts(w, core.pager.whole(p), x);
+        try std.testing.expect(!core.pager.failed);
+    }
+    var y: [256]f32 = undefined;
+    core.model.matvec(lost, x, &y);
+    try std.testing.expect(core.pager.failed);
+}
+
+fn sameProducts(a: core.model.Mat, b: core.model.Mat, x: []const f32) !void {
+    var ya: [256]f32 = undefined;
+    var yb: [256]f32 = undefined;
+    core.model.matvec(a, x, &ya);
+    core.model.matvec(b, x, &yb);
+    try std.testing.expectEqualSlices(f32, ya[0..a.rows], yb[0..a.rows]);
+    core.model.matvecT(a, x, &ya);
+    core.model.matvecT(b, x, &yb);
+    try std.testing.expectEqualSlices(f32, ya[0..a.cols], yb[0..a.cols]);
 }
 
 test "split-scale formats match transformers" {
@@ -95,6 +138,18 @@ test "split-scale formats match transformers" {
     try checkSplit(io, "f8b", .f8b, 1);
     try checkSplit(io, "f8be", .f8be, 1);
     try checkSplit(io, "f8be32", .f8be32, 1);
+}
+
+test "compressed-tensors NVFP4 names load as NVFP4" {
+    const io = std.testing.io;
+    const gpa = core.mem.gpa;
+    try core.host_native.open(gpa, io, options.fixtures ++ "/quant/packed");
+    var m: core.model.Model = .{ .gpa = gpa, .idx = try core.index.open(gpa), .cfg = undefined, .opts = .{} };
+    const got = try m.vec("w.weight");
+    const want = try std.Io.Dir.cwd().readFileAlloc(io, options.fixtures ++ "/quant/split_nv4.f32", gpa, .unlimited);
+    const ref: []align(1) const f32 = std.mem.bytesAsSlice(f32, want);
+    try std.testing.expectEqual(ref.len, got.len);
+    for (ref, got) |r, g| try std.testing.expectApproxEqAbs(r, g, 1e-6 * @max(1.0, @abs(r)));
 }
 
 test "E4M3FN round-trip preserves dynamic range and signs" {

@@ -26,6 +26,7 @@ export async function openNative(url: string, model: string, settings: Settings)
       model,
       max_ctx: settings.maxCtx,
       expert_cache_bytes: settings.expertCacheBytes,
+      dense_cache_bytes: settings.denseCacheBytes,
       threads: settings.threads,
     }),
   });

@@ -6,11 +6,13 @@ mx4 (MXFP4 experts), nv4 (NVFP4 with an amax / denominator factor of 1.5), mx8 (
 f8b (FP8 with f32 128x128 `weight_scale_inv`), f8be (FP8 with E8M0 128x128 scales) and
 f8be32 (FP8 with E8M0 32x32 scales: the DeepSeek V4.1 release, which has no transformers
 implementation; its inference/kernel.py fp8_gemm scales each 32x32 weight block).
+Also out/quant/packed/model.safetensors: the nv4 matrix as compressed-tensors names it.
 """
 
 import pathlib
 
 import torch
+from safetensors.torch import save_file
 from transformers.conversion_mapping import Inkling2LoopDequantizeExperts
 from transformers.integrations.mxfp4 import convert_moe_packed_tensors
 
@@ -48,6 +50,10 @@ def main() -> None:
     pats = ["w", "s", "a", "d"]
     ref = deq.convert({"w": codes, "s": sc, "a": amax, "d": den}, pats, ["out"])["out"]
     save("nv4", codes, sc, ref)
+    # compressed-tensors divides by the global scale: 1 / 1.5.
+    (OUT / "packed").mkdir(exist_ok=True)
+    packed = {"w.weight_packed": codes[0], "w.weight_scale": sc[0], "w.weight_global_scale": den / amax}
+    save_file({k: v.contiguous() for k, v in packed.items()}, OUT / "packed" / "model.safetensors")
 
     vals = fp8(g, (1, R, C))
     sc = e8m0(g, (1, R, C // 32))

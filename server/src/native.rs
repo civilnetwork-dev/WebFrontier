@@ -26,6 +26,7 @@ struct Load {
     model: String,
     max_ctx: Option<u64>,
     expert_cache_bytes: Option<u64>,
+    dense_cache_bytes: Option<u64>,
     threads: Option<u32>,
 }
 
@@ -64,7 +65,7 @@ pub async fn handle(state: Arc<State>, op: &str, body: Bytes) -> Response<Body> 
                 std::thread::available_parallelism().map_or(1, |n| n.get() as u32)
             });
             let max_ctx = req.max_ctx.unwrap_or(8192);
-            let opts = serde_json::json!({ "max_ctx": max_ctx, "expert_cache_bytes": req.expert_cache_bytes.unwrap_or(0), "threads": threads }).to_string();
+            let opts = serde_json::json!({ "max_ctx": max_ctx, "expert_cache_bytes": req.expert_cache_bytes.unwrap_or(0), "dense_cache_bytes": req.dense_cache_bytes.unwrap_or(0), "threads": threads }).to_string();
             let st = state.clone();
             let res = tokio::task::spawn_blocking(move || {
                 let mut slot = st

@@ -41,7 +41,8 @@ export const catalog: CatalogEntry[] = [
     family: "qwen3_5",
     params: 27,
     format: "bf16",
-    notes: "Dense gated DeltaNet hybrid; fits resident on 64 GB machines.",
+    notes:
+      "Gated DeltaNet hybrid without experts: every token uses all of it. Fits resident on 64 GB machines.",
   },
   {
     id: "qwen3.8-flash-next",
@@ -86,7 +87,7 @@ export const catalog: CatalogEntry[] = [
     label: "MiniMax M3.1 Flash",
     repo: "MiniMaxAI/MiniMax-M3.1-Flash",
     family: "minimax_m3_vl",
-    format: "MXFP8 dense, NVFP4 experts",
+    format: "NVFP4 experts, MXFP8 attention",
     notes: "M3's architecture at a third of the bytes.",
   },
   {
@@ -123,7 +124,7 @@ export const catalog: CatalogEntry[] = [
     repo: "Amazon-FMR/Ergo",
     family: "ergo",
     params: 1105.6,
-    format: "MXFP4 experts, bf16 dense",
+    format: "MXFP4 experts, bf16 attention",
     notes: "256 experts, top-8, sliding/global attention. Streams experts; needs fast storage.",
   },
   {
@@ -132,7 +133,7 @@ export const catalog: CatalogEntry[] = [
     repo: "thinkingmachines/Inkling-2-Small",
     family: "inkling2",
     params: 594.1,
-    format: "NVFP4 experts, bf16 dense",
+    format: "NVFP4 experts, bf16 attention",
     notes: "384 experts, top-8, block attention residuals and short convolutions.",
   },
   {
@@ -149,7 +150,7 @@ export const catalog: CatalogEntry[] = [
     label: "DeepSeek V4.1 Flash 1017",
     repo: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
     family: "deepseek_v41_text",
-    format: "FP8 dense, MXFP4 experts",
+    format: "MXFP4 experts, FP8 attention",
     notes: "Text generation with shared sparse attention and streamed Engram lookups.",
   },
   {
@@ -158,7 +159,7 @@ export const catalog: CatalogEntry[] = [
     repo: "deepseek-ai/DeepSeek-V4-Flash",
     family: "deepseek_v4",
     params: 290.9,
-    format: "FP8 (E8M0 blocks) dense, MXFP4 experts",
+    format: "MXFP4 experts, FP8 (E8M0 blocks) attention",
     notes: "MLA with sparse attention and hyper-connections.",
   },
   {

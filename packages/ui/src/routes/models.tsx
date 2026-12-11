@@ -3,7 +3,6 @@ import {
   type EngineKind,
   type NativeModel,
   catalog,
-  estimate,
   listNativeModels,
   pickFolder,
 } from "@webfrontier/sdk";
@@ -325,22 +324,13 @@ function PlanPanel() {
   const app = useApp();
   const navigate = useNavigate();
   const [dialogOpen, setDialogOpen] = createSignal(false);
-  const p = () => app.plan()!;
-  const settings = () => ({ ...p().settings, ...app.overrides() });
-  const estimates = () => {
-    const ov = app.overrides();
-    if (ov.gpuBytes === undefined && ov.maxCtx === undefined) return p().estimates;
-    const t = app.target();
-    return estimate(p().profile, p().hardware, {
-      ...(t && { sourceKind: t.source.kind, nativeModel: Boolean(t.native) }),
-      ...(ov.maxCtx !== undefined && { maxCtx: ov.maxCtx }),
-      ...(ov.gpuBytes !== undefined && { gpuBytes: ov.gpuBytes }),
-    });
-  };
+  const p = () => app.route()!;
+  const settings = () => p().settings;
+  const estimates = () => p().estimates;
   const best = () => Math.max(1, ...estimates().map((e) => e.tokensPerSecond));
   const chosen = () => estimates().find((e) => e.engine === settings().engine);
   const set = (patch: Partial<ReturnType<typeof settings>>) =>
-    app.setOverrides({ ...app.overrides(), ...patch });
+    app.setOverrides((o) => ({ ...o, ...patch }));
 
   const forceEngine = (engine: EngineKind | "auto") => {
     const t = app.target();
@@ -506,6 +496,24 @@ function PlanPanel() {
                   }
                 />
                 <span class="hint">0 keeps every expert resident.</span>
+              </label>
+              <label class="field">
+                <span>Other weights (GiB of RAM)</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.25"
+                  value={+(settings().denseCacheBytes / GiB).toFixed(2)}
+                  onChange={(e) =>
+                    set({
+                      denseCacheBytes: Math.round((e.currentTarget.valueAsNumber || 0) * GiB),
+                    })
+                  }
+                />
+                <span class="hint">
+                  Attention, shared experts and the output head. What does not fit is read again for
+                  every token; 0 keeps all of it resident.
+                </span>
               </label>
               <label class="field">
                 <span>VRAM (GiB, Maya)</span>

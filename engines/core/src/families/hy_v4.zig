@@ -4,15 +4,25 @@
 //! to clamped-SwiGLU experts plus plain shared experts.
 //! Reference: transformers/models/hy_v4/modeling_hy_v4.py (Hy4-preview) and
 //! hy_v4_vl/modeling_hy_v4_vl.py (Hy4: the same text model under model.language_model, whose
-//! interleaved M-RoPE is plain RoPE for text); tensor names are the released checkpoint's
-//! (`hc_pre.*`, `linear_gate`, `learnable_sink_param`).
+//! interleaved M-RoPE is plain RoPE for text). Tensor names are the release's, or the ones
+//! transformers saves (`hc_pre` outside the sublayer's module, every `gate_proj` as `linear_gate`).
 const std = @import("std");
 const c = @import("common.zig");
 const dsa = @import("glm_moe_dsa.zig");
 const model = @import("../model.zig");
 const kernels = @import("../kernels.zig");
 
-const gated: c.ProjNames = .{ .gate = "linear_gate" };
+/// The gated FFN's projections under `pre`.
+fn mlpNames(m: *c.Model, pre: []const u8) !c.ProjNames {
+    var b: [192]u8 = undefined;
+    return if (m.has(try std.fmt.bufPrint(&b, "{s}.linear_gate.weight", .{pre}))) .{ .gate = "linear_gate" } else .{};
+}
+
+/// The prefix of the output hyper-connection: the release's, or as transformers saves Hy4-preview and Hy4.
+fn headHc(m: *c.Model) []const u8 {
+    inline for (.{ "model.hc_head.hc_head_", "model.hc_pre.hc_head.hc_head_" }) |pre| if (m.has(pre ++ "fn")) return pre;
+    return "model.hc_head.hc_pre.hc_head_";
+}
 
 const Layer = struct {
     attn_hc: c.Hc,
@@ -61,7 +71,7 @@ pub const HyV4 = struct {
             .layers = try gpa.alloc(Layer, n_layers),
             .emb = try .init(m, "model.embed_tokens.weight"),
             .head = try .init(m, "model.norm.weight", "lm_head.weight", "model.embed_tokens.weight", eps),
-            .hc_head = try .init(m, if (m.has("model.hc_pre.hc_head.hc_head_fn")) "model.hc_pre.hc_head.hc_head_" else "model.hc_head.hc_pre.hc_head_"),
+            .hc_head = try .init(m, headHc(m)),
             .hyper = hyper,
             // The Hy4 release (hy_v4_vl) gives the latent norms the checkpoint's eps; Hy4-preview kept 1e-6.
             .dsa = try .init(m, .{ .rope = true, .norm_eps = if (cfg.root.get("text_config") != null) eps else 1e-6, .index_rope_tail = true, .index_eps = eps }),
@@ -84,21 +94,22 @@ pub const HyV4 = struct {
             if (i == 0 and !full) return error.UnsupportedModel;
             var pb: [64]u8 = undefined;
             const pre = c.name(&pb, "model.layers.{d}", i);
+            const release = m.has(try std.fmt.bufPrint(&b, "{s}.hc_attn_layer.hc_pre.hc_fn", .{pre}));
             l.* = .{
-                .attn_hc = try .init(m, try std.fmt.bufPrint(&b, "{s}.hc_pre.hc_attn_layer.hc_", .{pre})),
-                .ffn_hc = try .init(m, try std.fmt.bufPrint(&b, "{s}.hc_pre.hc_mlp_layer.hc_", .{pre})),
+                .attn_hc = try .init(m, try std.fmt.bufPrint(&b, "{s}.{s}", .{ pre, if (release) "hc_attn_layer.hc_pre.hc_" else "hc_pre.hc_attn_layer.hc_" })),
+                .ffn_hc = try .init(m, try std.fmt.bufPrint(&b, "{s}.{s}", .{ pre, if (release) "hc_mlp_layer.hc_pre.hc_" else "hc_pre.hc_mlp_layer.hc_" })),
                 .in_norm = try m.vec(try std.fmt.bufPrint(&b, "{s}.input_layernorm.weight", .{pre})),
                 .post_norm = try m.vec(try std.fmt.bufPrint(&b, "{s}.post_attention_layernorm.weight", .{pre})),
                 .attn = try self.dsa.layer(m, try std.fmt.bufPrint(&b, "{s}.self_attn", .{pre}), full),
                 .mlp = if (sparse)
-                    .{ .moe = try .initNamed(m, try std.fmt.bufPrint(&b, "{s}.mlp", .{pre}), gated) }
+                    .{ .moe = try .initNamed(m, try std.fmt.bufPrint(&b, "{s}.mlp", .{pre}), try mlpNames(m, try std.fmt.bufPrint(&b2, "{s}.mlp.shared_experts", .{pre}))) }
                 else
-                    .{ .dense = try c.Mlp.initNamed(m, try std.fmt.bufPrint(&b, "{s}.mlp", .{pre}), gated) },
+                    .{ .dense = try c.Mlp.initNamed(m, try std.fmt.bufPrint(&b, "{s}.mlp", .{pre}), try mlpNames(m, try std.fmt.bufPrint(&b2, "{s}.mlp", .{pre}))) },
             };
             experts[i] = if (!sparse) null else if (m.has(try std.fmt.bufPrint(&b, "{s}.mlp.experts.gate_up_proj", .{pre})))
                 try c.fusedExpertLayer(m, n_expert, try std.fmt.bufPrint(&b, "{s}.mlp.experts.gate_up_proj", .{pre}), try std.fmt.bufPrint(&b2, "{s}.mlp.experts.down_proj", .{pre}), false)
             else
-                try c.expertLayerNamed(m, i, n_expert, "model.layers.{d}.mlp", gated);
+                try c.expertLayerNamed(m, i, n_expert, "model.layers.{d}.mlp", try mlpNames(m, try std.fmt.bufPrint(&b, "{s}.mlp.experts.0", .{pre})));
             if (sparse) experts[i].?.router = l.mlp.moe.weights();
         }
         try m.experts.init(gpa, experts, m.opts.expert_cache_bytes, cfg.usize_("num_experts_per_tok", 8), hidden);

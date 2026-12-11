@@ -18,6 +18,7 @@ import {
   deleteModel,
   download,
   listModels,
+  plan as makePlan,
   planFor,
   probeHardware,
   rateMeter,
@@ -28,6 +29,7 @@ import {
 import {
   type ParentComponent,
   createContext,
+  createMemo,
   createSignal,
   createStore,
   onSettled,
@@ -97,6 +99,24 @@ function createApp() {
   const [plan, setPlan] = createSignal<Plan | null>(null);
   const [planError, setPlanError] = createSignal<string | null>(null);
   const [overrides, setOverrides] = createSignal<Partial<Settings>>({});
+
+  /** The plan as it will load: memory split anew around a context or VRAM budget set by hand. */
+  const route = createMemo(() => {
+    const p = plan();
+    const ov = overrides();
+    if (!p) return null;
+    const t = target();
+    const split =
+      ov.maxCtx === undefined && ov.gpuBytes === undefined
+        ? p
+        : makePlan(p.profile, p.hardware, {
+            engine: ov.engine ?? p.engine,
+            ...(t && { sourceKind: t.source.kind, nativeModel: Boolean(t.native) }),
+            ...(ov.maxCtx !== undefined && { maxCtx: ov.maxCtx }),
+            ...(ov.gpuBytes !== undefined && { gpuBytes: ov.gpuBytes }),
+          });
+    return { ...split, settings: { ...split.settings, ...ov } };
+  });
 
   const [session, setSession] = createSignal<Session | null>(null);
   const [loaded, setLoaded] = createSignal<Target | null>(null);
@@ -384,6 +404,7 @@ function createApp() {
     native,
     target,
     plan,
+    route,
     planError,
     overrides,
     session,

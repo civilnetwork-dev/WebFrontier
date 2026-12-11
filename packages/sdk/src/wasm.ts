@@ -169,6 +169,7 @@ export async function openWasm(o: WasmOptions): Promise<WasmBackend> {
       settings: {
         maxCtx: s.maxCtx,
         expertCacheBytes: s.expertCacheBytes,
+        denseCacheBytes: s.denseCacheBytes,
         threads: n + 1,
         gpuBytes: engine === "maya" ? s.gpuBytes : 0,
       },

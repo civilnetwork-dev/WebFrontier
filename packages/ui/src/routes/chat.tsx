@@ -15,21 +15,26 @@ import { Terrain } from "../ui/terrain.tsx";
 const phases: { id: Phase; label: string }[] = [
   { id: "compiling", label: "Compile the engine" },
   { id: "fetching-index", label: "Read the model index" },
-  { id: "loading-weights", label: "Load dense weights" },
+  { id: "loading-weights", label: "Load the weights every token uses" },
   { id: "ready", label: "Ready" },
 ];
 
 function Loading() {
   const app = useApp();
   const index = () => phases.findIndex((p) => p.id === app.phase());
-  // Loading reads the dense weights; routed experts stream later, on demand.
-  // The native helper reads from its own disk and reports nothing.
-  const dense = () =>
-    (app.overrides().engine ?? app.plan()?.engine) === "native"
-      ? 0
-      : (app.plan()?.profile.denseBytes ?? 0);
+  // Loading reads the weights every token uses, as far as memory goes; routed experts and the
+  // rest stream later. The native helper reads from its own disk and reports nothing.
+  const total = () => {
+    const p = app.route();
+    if (!p) return 0;
+    const s = p.settings;
+    if (s.engine === "native") return 0;
+    return s.denseCacheBytes
+      ? Math.min(p.profile.denseBytes, s.denseCacheBytes + s.gpuBytes)
+      : p.profile.denseBytes;
+  };
   const left = () => {
-    const rest = dense() - app.readBytes();
+    const rest = total() - app.readBytes();
     return app.readRate() > 0 && rest > 0 ? rest / app.readRate() : null;
   };
   return (
@@ -54,18 +59,18 @@ function Loading() {
           )}
         </For>
       </ol>
-      <Show when={dense() > 0} fallback={<progress aria-label="Weights read" />}>
+      <Show when={total() > 0} fallback={<progress aria-label="Weights read" />}>
         <progress
           aria-label="Weights read"
-          value={Math.min(app.readBytes(), dense())}
-          max={dense()}
+          value={Math.min(app.readBytes(), total())}
+          max={total()}
         />
       </Show>
       <p class="small">
         <span class="stream num">{bytes(app.readBytes())}</span>
-        <Show when={dense() > 0}>
+        <Show when={total() > 0}>
           {" "}
-          <span class="muted">of</span> <span class="num">{bytes(dense())}</span>
+          <span class="muted">of</span> <span class="num">{bytes(total())}</span>
         </Show>{" "}
         <span class="muted">
           read from {app.loaded()?.source.kind === "idb" ? "this browser" : "the source"}

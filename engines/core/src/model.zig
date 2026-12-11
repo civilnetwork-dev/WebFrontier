@@ -10,6 +10,7 @@ const simd = @import("simd.zig");
 const index = @import("index.zig");
 const gpu = @import("gpu.zig");
 const kernels = @import("kernels.zig");
+const pager = @import("pager.zig");
 const DType = quant.DType;
 
 pub const Mat = struct {
@@ -27,6 +28,28 @@ pub const Mat = struct {
     gpu: u32 = 0,
     gpu_off: u32 = 0,
     gpu_scale_off: u32 = 0,
+    /// Not in memory: where `pager` reads it from for every product (`data` is undefined), and
+    /// this matrix's first row there.
+    page: ?*const index.TensorInfo = null,
+    page_row: usize = 0,
+
+    /// Rows [r0, r0 + n), `r0` a multiple of the rows that share scales.
+    pub fn slice(self: Mat, r0: usize, n: usize) Mat {
+        var m = self;
+        m.rows = n;
+        const at = r0 * self.row_bytes;
+        const scales_at = r0 / self.dtype.scaleRowDiv() * self.scale_row_bytes;
+        if (self.page != null) {
+            m.page_row += r0;
+        } else if (self.gpu != 0) {
+            m.gpu_off += @intCast(at);
+            m.gpu_scale_off += @intCast(scales_at);
+        } else {
+            m.data += at;
+            if (self.dtype.isSplit()) m.scales += scales_at;
+        }
+        return m;
+    }
 
     pub fn row(self: Mat, r: usize) [*]const u8 {
         return self.data + r * self.row_bytes;
@@ -137,6 +160,11 @@ pub const Options = struct {
     gpu_bytes: u64 = 0,
     /// Bytes for routed experts held in memory; 0 means every expert stays resident.
     expert_cache_bytes: u64 = 0,
+    /// RAM for the matrices every token uses; the rest are read again for each token (`pager`).
+    /// 0 means all of them stay resident.
+    dense_cache_bytes: u64 = 0,
+    /// Bytes the pager reads at a time.
+    page_bytes: usize = 16 << 20,
     threads: usize = 1,
 };
 
@@ -171,12 +199,16 @@ pub const Model = struct {
         return buf;
     }
 
-    /// NVFP4's per-matrix factor: ModelOpt/compressed-tensors `weight_scale_2` or Inkling's
-    /// `amax / outer_scale_denominator`, one per expert (or one).
+    /// NVFP4's per-matrix factor: ModelOpt's `weight_scale_2`, compressed-tensors'
+    /// `1 / weight_global_scale` or Inkling's `amax / outer_scale_denominator`, one per expert (or one).
     pub fn factors(self: *Model, name: []const u8) !?[]f32 {
         var b1: [512]u8 = undefined;
         var b2: [512]u8 = undefined;
         if (try self.optVec(try std.fmt.bufPrint(&b1, "{s}_scale_2", .{name}))) |s2| return s2;
+        if (try self.optVec(try std.fmt.bufPrint(&b1, "{s}_global_scale", .{name}))) |gs| {
+            for (gs) |*g| g.* = 1 / g.*;
+            return gs;
+        }
         const amax = (try self.optVec(try std.fmt.bufPrint(&b1, "{s}_amax", .{name}))) orelse return null;
         const den = try self.optVec(try std.fmt.bufPrint(&b2, "{s}_outer_scale_denominator", .{name}));
         if (den) |d| for (amax) |*a| {
@@ -202,8 +234,9 @@ pub const Model = struct {
         return m;
     }
 
-    /// A resident 2D (or flattened) matrix: streamed straight to WebGPU VRAM on Maya (zero
-    /// WASM RAM) when within the VRAM budget, otherwise kept in RAM.
+    /// A 2D (or flattened) matrix every token uses: streamed straight to WebGPU VRAM on Maya
+    /// (zero WASM RAM) when within the VRAM budget, otherwise kept in RAM, and past that budget
+    /// left on the host.
     pub fn mat(self: *Model, name: []const u8) anyerror!Mat {
         const t = self.info(name) orelse {
             host.log(.err, "missing tensor {s}", .{name});
@@ -237,6 +270,11 @@ pub const Model = struct {
                 m.gpu_scale_off = if (sn != 0 and so <= std.math.maxInt(u32)) @intCast(so) else 0;
                 return m;
             }
+        }
+        const budget = self.opts.dense_cache_bytes;
+        if (budget != 0 and total >= @min(pager.min_bytes, budget) and self.stats.resident_bytes + total > budget) {
+            try pager.add(self.gpa, &m, t);
+            return m;
         }
         const data = try self.loadBytes(t);
         m.data = data.ptr;
@@ -305,7 +343,8 @@ fn mvRows(c: MvCtx, s: usize, e: usize) void {
 pub fn matvec(w: Mat, x: []const f32, y: []f32) void {
     std.debug.assert(x.len >= w.cols and y.len >= w.rows);
     if (gpu.enabled and w.gpu != 0) return gpu.matvec(w, x, y, false);
-    pool.parallelFor(w.rows, 8, MvCtx{ .w = w, .x = x[0..w.cols], .y = y }, mvRows);
+    var it: pager.Pieces = .{ .w = w };
+    while (it.next()) |p| pool.parallelFor(p.w.rows, 8, MvCtx{ .w = p.w, .x = x[0..w.cols], .y = y[p.r..] }, mvRows);
 }
 
 const MvtCtx = struct { w: Mat, x: []const f32, y: []f32 };
@@ -317,7 +356,6 @@ fn mvtCols(c: MvtCtx, s: usize, e: usize) void {
         const c0 = ci * mvt_chunk;
         const n = @min(mvt_chunk, c.w.cols - c0);
         const out = c.y[c0..][0..n];
-        @memset(out, 0);
         for (0..c.w.rows) |r| {
             c.w.dequant(r, c0, buf[0..n]);
             simd.axpy(out, c.x[r], buf[0..n]);
@@ -330,7 +368,9 @@ fn mvtCols(c: MvtCtx, s: usize, e: usize) void {
 pub fn matvecT(w: Mat, x: []const f32, y: []f32) void {
     std.debug.assert(x.len >= w.rows and y.len >= w.cols);
     if (gpu.enabled and w.gpu != 0) return gpu.matvec(w, x, y, true);
-    pool.parallelFor((w.cols + mvt_chunk - 1) / mvt_chunk, 1, MvtCtx{ .w = w, .x = x, .y = y }, mvtCols);
+    @memset(y[0..w.cols], 0);
+    var it: pager.Pieces = .{ .w = w };
+    while (it.next()) |p| pool.parallelFor((w.cols + mvt_chunk - 1) / mvt_chunk, 1, MvtCtx{ .w = p.w, .x = x[p.r..], .y = y }, mvtCols);
 }
 
 pub fn matvecBias(w: Mat, b: ?[]const f32, x: []const f32, y: []f32) void {
@@ -357,6 +397,8 @@ pub fn project(jobs: []const Projection) void {
             ng += 1;
         } else if (j.transposed) {
             matvecT(j.w, j.x, j.y);
+        } else if (j.w.page != null) {
+            matvec(j.w, j.x, j.y);
         } else {
             if (nc == cpu_jobs.len) {
                 pool.parallelFor(total, 8, @as([]const Projection, cpu_jobs[0..nc]), projectRows);
@@ -411,7 +453,7 @@ pub const ExpertProj = struct {
 };
 
 /// Where a split matrix's scales start after `nbytes` of values.
-fn scaleStart(nbytes: usize) usize {
+pub fn scaleStart(nbytes: usize) usize {
     return std.mem.alignForward(usize, nbytes, 64);
 }
 
@@ -541,10 +583,10 @@ pub const ExpertCache = struct {
         var dst = dst0;
         const projs = [_]?ExpertProj{ l.gate_up, l.gate, l.up, l.down };
         for (projs) |pp| if (pp) |p| {
-            reqs[nr] = .{ .file = p.file[e], .offset = p.offset[e], .len = p.nbytes, .dst = dst };
+            reqs[nr] = .{ .file = p.file[e], .flags = host.on_demand, .offset = p.offset[e], .len = p.nbytes, .dst = dst };
             nr += 1;
             if (p.scale_nbytes != 0) {
-                reqs[nr] = .{ .file = p.scale_file[e], .offset = p.scale_offset[e], .len = p.scale_nbytes, .dst = dst + scaleStart(p.nbytes) };
+                reqs[nr] = .{ .file = p.scale_file[e], .flags = host.on_demand, .offset = p.scale_offset[e], .len = p.scale_nbytes, .dst = dst + scaleStart(p.nbytes) };
                 nr += 1;
             }
             dst += p.slotBytes();
@@ -717,6 +759,7 @@ pub const ExpertCache = struct {
     /// Make the given experts of `layer` resident (one batched host read for the misses), then
     /// start reading the next sparse layer's likely experts. `x` is this layer's FFN input.
     pub fn fetch(self: *ExpertCache, stats: *Stats, layer: usize, ids: []const u32, x: []const f32, out: []ExpertView) !void {
+        if (pager.failed) return error.HostRead; // `x` came from a product that could not read its weights
         const l = self.layers[layer].?;
         self.clock +%= 1;
         var reqs: [64 * 8]host.ReadReq = undefined;
@@ -747,7 +790,16 @@ pub const ExpertCache = struct {
             self.stamp[slot] = self.clock;
             out[i] = self.view(l, slot, e);
         }
-        try host.read(reqs[0..nr]);
+        host.read(reqs[0..nr]) catch |err| {
+            // The bytes never came: a later token must not take these slots for loaded experts.
+            for (ids) |e| {
+                const k = self.key(layer, e);
+                if (self.slot_of[k] == none) continue;
+                self.owner[self.slot_of[k]] = none;
+                self.slot_of[k] = none;
+            }
+            return err;
+        };
         self.prefetchNext(layer, x);
     }
 };

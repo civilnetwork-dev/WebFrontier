@@ -245,12 +245,13 @@ pub const Inkling2 = struct {
             };
             var gates: ?[4]Gate = null;
             if (looped) {
-                gates = undefined;
-                for (&gates.?, [_][]const u8{ "attn", "k", "v", "mlp" }) |*g, nm| g.* = .{
+                var gs: [4]Gate = undefined;
+                for (&gs, [_][]const u8{ "attn", "k", "v", "mlp" }) |*g, nm| g.* = .{
                     .down = try m.mat(try std.fmt.bufPrint(&b, "{s}.controllers.{s}.down_weight", .{ pre, nm })),
                     .forget = try m.mat(try std.fmt.bufPrint(&b, "{s}.controllers.{s}.forget_weight", .{ pre, nm })),
                     .gain = try m.mat(try std.fmt.bufPrint(&b, "{s}.controllers.{s}.gain_weight", .{ pre, nm })),
                 };
+                gates = gs;
             }
             l.* = .{
                 .attn = attn,

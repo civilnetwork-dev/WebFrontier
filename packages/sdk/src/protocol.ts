@@ -36,7 +36,10 @@ export type EngineIn =
   | {
       type: "init";
       helpers: number;
-      settings: Pick<Settings, "maxCtx" | "expertCacheBytes" | "threads" | "gpuBytes">;
+      settings: Pick<
+        Settings,
+        "maxCtx" | "expertCacheBytes" | "denseCacheBytes" | "threads" | "gpuBytes"
+      >;
     }
   | {
       type: "generate";

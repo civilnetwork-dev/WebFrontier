@@ -506,17 +506,18 @@ function truthy(v: Value): boolean {
   return true;
 }
 
-/** Python's json.dumps(ensure_ascii=False) separators and indentation. */
-export function pyJson(v: Value, indent?: number, depth = 0): string {
+/** Python's json.dumps(ensure_ascii=False): its separators and indentation. */
+export function pyJson(v: Value, indent?: number, separators = [", ", ": "], depth = 0): string {
   if (v instanceof Undefined || v === undefined) return "null";
-  if (v instanceof Namespace) return pyJson(v.attrs, indent, depth);
+  if (v instanceof Namespace) return pyJson(v.attrs, indent, separators, depth);
   if (Array.isArray(v) || isObj(v)) {
+    const inner = (x: Value) => pyJson(x, indent, separators, depth + 1);
     const entries = Array.isArray(v)
-      ? v.map((x) => pyJson(x, indent, depth + 1))
-      : Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${pyJson(x, indent, depth + 1)}`);
+      ? v.map(inner)
+      : Object.entries(v).map(([k, x]) => JSON.stringify(k) + separators[1] + inner(x));
     const [open, close] = Array.isArray(v) ? ["[", "]"] : ["{", "}"];
     if (entries.length === 0) return open + close;
-    if (indent === undefined) return open + entries.join(", ") + close;
+    if (indent === undefined) return open + entries.join(separators[0]) + close;
     const pad = " ".repeat(indent * (depth + 1));
     return `${open}\n${pad}${entries.join(`,\n${pad}`)}\n${" ".repeat(indent * depth)}${close}`;
   }
@@ -719,12 +720,27 @@ function callValue(ctx: Ctx, f: Value, args: Value[], kw: Record<string, Value>)
   throw new TemplateError(`${pyStr(f)} is not callable`);
 }
 
+/** Jinja's order: numbers by value, strings without case unless `case_sensitive`. */
+function sorted(xs: Value[], key: (x: Value) => Value, kw: Record<string, Value>): Value[] {
+  const rank = (k: Value) =>
+    typeof k === "number" ? k : kw.case_sensitive === true ? pyStr(k) : pyStr(k).toLowerCase();
+  const sign = kw.reverse === true ? -1 : 1;
+  return xs
+    .map((x) => ({ x, k: rank(key(x)) }))
+    .toSorted((a, b) => (a.k < b.k ? -sign : b.k < a.k ? sign : 0))
+    .map((e) => e.x);
+}
+
 function applyFilter(n: string, v: Value, args: Value[], kw: Record<string, Value>): Value {
   switch (n) {
     case "trim":
       return pyStr(v).trim();
     case "tojson":
-      return pyJson(v, (kw.indent ?? args[0]) as number | undefined);
+      return pyJson(
+        v,
+        (kw.indent ?? args[0]) as number | undefined,
+        (kw.separators ?? undefined) as string[] | undefined,
+      );
     case "length":
     case "count":
       return isObj(v) ? Object.keys(v).length : listOf(v).length;
@@ -737,8 +753,11 @@ function applyFilter(n: string, v: Value, args: Value[], kw: Record<string, Valu
         .join((args[0] as string) ?? "");
     }
     case "default":
-    case "d":
-      return v instanceof Undefined || (args[1] === true && !truthy(v)) ? (args[0] ?? "") : v;
+    case "d": {
+      // Only a missing argument means "": `default(none)` is None, which templates test for.
+      const [fallback = "", orFalsy = kw.boolean] = args;
+      return v instanceof Undefined || (orFalsy === true && !truthy(v)) ? fallback : v;
+    }
     case "lower":
       return pyStr(v).toLowerCase();
     case "upper":
@@ -760,7 +779,17 @@ function applyFilter(n: string, v: Value, args: Value[], kw: Record<string, Valu
     case "reverse":
       return typeof v === "string" ? [...v].toReversed().join("") : listOf(v).toReversed();
     case "sort":
-      return listOf(v).toSorted((a, b) => (pyStr(a) < pyStr(b) ? -1 : 1));
+      return sorted(
+        listOf(v),
+        (x) => (kw.attribute === undefined ? x : attrOf(x, kw.attribute as string)),
+        { reverse: args[0], ...kw },
+      );
+    case "dictsort":
+      return sorted(
+        isObj(v) ? Object.entries(v) : [],
+        (e) => (e as Value[])[kw.by === "value" ? 1 : 0],
+        kw,
+      );
     case "unique":
       return listOf(v).filter((x, i, a) => a.findIndex((y) => eq(x, y)) === i);
     case "items":
@@ -1027,7 +1056,8 @@ export class ChatTemplate {
   readonly #nodes: Node[];
 
   constructor(source: string) {
-    this.#nodes = parse(lex(source));
+    // As Jinja reads a template: any newline is "\n", and one at the very end is dropped.
+    this.#nodes = parse(lex(source.replace(/\r\n?/g, "\n").replace(/\n$/, "")));
   }
 
   render(vars: Record<string, unknown>): string {

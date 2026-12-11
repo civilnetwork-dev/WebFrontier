@@ -5,6 +5,7 @@ const index = @import("index.zig");
 const model = @import("model.zig");
 const sampler = @import("sampler.zig");
 const gpu = @import("gpu.zig");
+const pager = @import("pager.zig");
 const qwen3_moe = @import("families/qwen3_moe.zig");
 const qwen3_5_moe = @import("families/qwen3_5_moe.zig");
 const deepseek_v4 = @import("families/deepseek_v4.zig");
@@ -87,6 +88,7 @@ pub const Engine = struct {
 
     pub fn init(gpa: std.mem.Allocator, opts: model.Options) !*Engine {
         gpu.budget = opts.gpu_bytes;
+        pager.init(opts.page_bytes);
         const idx = try index.open(gpa);
         const m = try gpa.create(model.Model);
         const cfg_value = idx.config orelse return error.MissingConfig;
@@ -102,6 +104,8 @@ pub const Engine = struct {
             .logits = try gpa.alloc(f32, vocab),
             .sampler = try .init(gpa, vocab),
         };
+        try pager.ready(gpa);
+        if (pager.total > 0) host.log(.info, "{d} MB of weights every token uses do not fit in memory: each token reads them again", .{pager.total >> 20});
         return e;
     }
 
@@ -109,7 +113,9 @@ pub const Engine = struct {
     pub fn forward(self: *Engine, token: u32, pos: usize) !void {
         if (pos >= self.m.opts.max_ctx) return error.ContextFull;
         if (token >= self.vocab) return error.BadToken;
+        pager.begin();
         try self.family.forward(token, pos, self.logits);
+        if (pager.failed) return error.HostRead;
         self.m.stats.tokens += 1;
         if (gpu.enabled and (self.m.stats.tokens % 16 == 0 or (self.m.stats.tokens % 4 == 0 and gpu.used + self.m.experts.slot_bytes <= gpu.budget)))
             try self.m.experts.promote(&self.m.stats);

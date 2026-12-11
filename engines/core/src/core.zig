@@ -9,6 +9,7 @@ pub const index = @import("index.zig");
 pub const model = @import("model.zig");
 pub const kernels = @import("kernels.zig");
 pub const engine = @import("engine.zig");
+pub const pager = @import("pager.zig");
 pub const sampler = @import("sampler.zig");
 pub const npy_rng = @import("npy_rng.zig");
 pub const abi = @import("abi.zig");

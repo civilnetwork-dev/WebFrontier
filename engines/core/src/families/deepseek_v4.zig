@@ -183,18 +183,19 @@ pub const DeepseekV4 = struct {
         const eps: f32 = @floatCast(cfg.float("rms_norm_eps", 1e-6));
         const hc = cfg.usize_("hc_mult", 4);
         const variant = std.mem.startsWith(u8, cfg.str("model_type") orelse "", "deepseek_v41");
-        const rp = cfg.obj("rope_parameters");
+        // The release (and V4.1) names tensors without `model.`; transformers' saves add it.
+        const release = variant or m.has("embed.weight");
+        // transformers' saves hold one set of rope parameters per branch. Elsewhere only the
+        // compressed branch is scaled (YaRN, without its attention factor) and has its own theta.
+        const rp = if (cfg.obj("rope_parameters")) |r| (if (r.obj("main") != null) r else null) else null;
         const partial = cfg.float("partial_rotary_factor", cfg.float("qk_rope_head_dim", 64) / @as(f64, @floatFromInt(hd)));
-        var rope_main = try kernels.Rope.init(gpa, cfg, hd, .{ .params = if (rp) |r| r.obj("main") else if (variant) cfg else null, .partial = partial });
-        var rope_comp = try kernels.Rope.init(gpa, cfg, hd, .{ .theta = if (variant) cfg.float("compress_rope_theta", 160000) else null, .params = if (rp) |r| r.obj("compress") else null, .partial = partial });
-        if (variant) rope_comp.mscale = 1;
+        var rope_main = try kernels.Rope.init(gpa, cfg, hd, .{ .params = if (rp) |r| r.obj("main") else cfg, .partial = partial });
+        var rope_comp = try kernels.Rope.init(gpa, cfg, hd, .{ .theta = if (rp == null) cfg.float("compress_rope_theta", 160000) else null, .params = if (rp) |r| r.obj("compress") else null, .partial = partial });
+        if (rp == null) rope_comp.mscale = 1;
         rope_main.interleaved = true;
         rope_main.tail = true;
         rope_comp.interleaved = true;
         rope_comp.tail = true;
-        const rates = cfg.obj("compress_rates");
-        const csa_rate: usize = if (rates) |r| r.usize_("compressed_sparse_attention", 4) else 4;
-        const hca_rate: usize = if (rates) |r| r.usize_("heavily_compressed_attention", 128) else 128;
         const window = cfg.usize_("sliding_window", 128);
         const max_ctx = m.opts.max_ctx;
         const ihd = cfg.usize_("index_head_dim", 128);
@@ -202,10 +203,10 @@ pub const DeepseekV4 = struct {
         self.* = .{
             .m = m,
             .layers = try gpa.alloc(Layer, n_layers),
-            .emb = try .init(m, if (variant) "embed.weight" else "model.embed_tokens.weight"),
-            .norm = try m.vec(if (variant) "norm.weight" else "model.norm.weight"),
+            .emb = try .init(m, if (release) "embed.weight" else "model.embed_tokens.weight"),
+            .norm = try m.vec(if (release) "norm.weight" else "model.norm.weight"),
             .head = if (m.has("head.weight")) try m.mat("head.weight") else try m.mat("lm_head.weight"),
-            .hc_head = if (variant) null else try .init(m, "model.hc_head.hc_"),
+            .hc_head = if (variant) null else try .init(m, if (release) "hc_head_" else "model.hc_head.hc_"),
             .shared = if (variant) try .init(m) else null,
             .rope_main = rope_main,
             .rope_comp = rope_comp,
@@ -235,23 +236,22 @@ pub const DeepseekV4 = struct {
             .s = try .init(gpa, cfg.usize_("moe_intermediate_size", 0), hidden),
         };
         self.grouped = try gpa.alloc(f32, self.o_groups * self.o_rank);
-        const types = cfg.strs("layer_types");
-        const mlp_types = cfg.strs("mlp_layer_types");
         const ratios = try cfg.ints(gpa, "compress_ratios");
         const engrams = try cfg.ints(gpa, "engram_layer_ids");
         if (variant and (ratios == null or ratios.?.len < n_layers)) return error.BadShape;
         const experts = try gpa.alloc(?model.ExpertLayer, n_layers);
         var b: [160]u8 = undefined;
         for (self.layers, 0..) |*l, i| {
-            const lt = if (types) |t| t[i].string else "sliding_attention";
-            const csa = std.mem.eql(u8, lt, "compressed_sparse_attention");
-            const hca = std.mem.eql(u8, lt, "heavily_compressed_attention");
-            const hash = if (mlp_types) |t| std.mem.eql(u8, t[i].string, "hash_moe") else false;
-            const pre = if (variant) c.name(&b, "layers.{d}", i) else c.name(&b, "model.layers.{d}", i);
+            const pre = if (release) c.name(&b, "layers.{d}", i) else c.name(&b, "model.layers.{d}", i);
             var pb: [64]u8 = undefined;
             const p = pb[0..pre.len];
             @memcpy(p, pre);
-            const rate = if (csa) csa_rate else hca_rate;
+            // Which attention and router a layer has, and its compression rate, show in its tensors
+            // (configs say it in three ways: layer_types, compress_ratios, or not at all in GGUFs).
+            const ape = if (variant) null else m.info(try std.fmt.bufPrint(&b, "{s}.attn.compressor.ape", .{p}));
+            const rate: usize = if (ape) |t| @intCast(t.rows()) else 0;
+            const csa = ape != null and m.has(try std.fmt.bufPrint(&b, "{s}.attn.indexer.wq_b.weight", .{p}));
+            const hash = m.has(try std.fmt.bufPrint(&b, "{s}.ffn.gate.tid2eid", .{p}));
             const ratio: usize = if (variant) @intCast(ratios.?[i]) else 0;
             l.* = .{
                 .engram = if (!variant) null else if (std.mem.indexOfScalar(i64, engrams orelse &.{}, @intCast(i))) |ordinal| try .init(m, p, i, ordinal) else null,
@@ -263,13 +263,13 @@ pub const DeepseekV4 = struct {
                     .q_norm = try m.vec(try std.fmt.bufPrint(&b, "{s}.attn.q_norm.weight", .{p})),
                     .wq_b = try m.mat(try std.fmt.bufPrint(&b, "{s}.attn.wq_b.weight", .{p})),
                     .wkv = try m.mat(try std.fmt.bufPrint(&b, "{s}.attn.wkv.weight", .{p})),
-                    .kv_norm = if (variant) try m.vec(try std.fmt.bufPrint(&b, "{s}.attn.kv_norm.weight", .{p})) else try m.vec(try std.fmt.bufPrint(&b, "{s}.attn.norm.weight", .{p})),
+                    .kv_norm = if (release) try m.vec(try std.fmt.bufPrint(&b, "{s}.attn.kv_norm.weight", .{p})) else try m.vec(try std.fmt.bufPrint(&b, "{s}.attn.norm.weight", .{p})),
                     .wo_a = try m.mat(try std.fmt.bufPrint(&b, "{s}.attn.wo_a.weight", .{p})),
                     .wo_b = try m.mat(try std.fmt.bufPrint(&b, "{s}.attn.wo_b.weight", .{p})),
                     .sinks = try m.vec(try std.fmt.bufPrint(&b, "{s}.attn.attn_sink", .{p})),
-                    .rope = if (csa or hca or ratio > 0) &self.rope_comp else &self.rope_main,
+                    .rope = if (rate > 0 or ratio > 0) &self.rope_comp else &self.rope_main,
                     .win = try .init(gpa, window, hd, hd),
-                    .comp = if (csa or hca) try Compressor.init(m, try std.fmt.bufPrint(&b, "{s}.attn.compressor", .{p}), rate, csa, hd, max_ctx / rate + 1) else null,
+                    .comp = if (rate > 0) try Compressor.init(m, try std.fmt.bufPrint(&b, "{s}.attn.compressor", .{p}), rate, csa, hd, max_ctx / rate + 1) else null,
                     .indexer = if (csa) .{
                         .comp = try Compressor.init(m, try std.fmt.bufPrint(&b, "{s}.attn.indexer.compressor", .{p}), rate, true, ihd, max_ctx / rate + 1),
                         .wq_b = try m.mat(try std.fmt.bufPrint(&b, "{s}.attn.indexer.wq_b.weight", .{p})),
@@ -286,7 +286,7 @@ pub const DeepseekV4 = struct {
                 .tid2eid = if (hash) try m.vec(try std.fmt.bufPrint(&b, "{s}.ffn.gate.tid2eid", .{p})) else null,
                 .shared = try c.Mlp.initNamed(m, try std.fmt.bufPrint(&b, "{s}.ffn.shared_experts", .{p}), c.w123),
             };
-            experts[i] = if (variant) try c.expertLayerNamed(m, i, n_expert, "layers.{d}.ffn", c.w123) else try c.expertLayerNamed(m, i, n_expert, "model.layers.{d}.ffn", c.w123);
+            experts[i] = if (release) try c.expertLayerNamed(m, i, n_expert, "layers.{d}.ffn", c.w123) else try c.expertLayerNamed(m, i, n_expert, "model.layers.{d}.ffn", c.w123);
             if (!hash) experts[i].?.router = .{ .w = l.router, .score = .sqrt_softplus, .bias = l.bias };
         }
         try m.experts.init(gpa, experts, m.opts.expert_cache_bytes, cfg.usize_("num_experts_per_tok", 6), hidden);
@@ -370,14 +370,8 @@ pub const DeepseekV4 = struct {
         a.rope.unapply(self.att, hd, pos);
         // Grouped output projection: each group of heads through its own slice of wo_a.
         const in_pg = self.n_head * hd / self.o_groups;
-        for (0..self.o_groups) |g| {
-            var wg = a.wo_a;
-            wg.rows = self.o_rank;
-            wg.data = a.wo_a.data + g * self.o_rank * a.wo_a.row_bytes;
-            wg.gpu_off += @intCast(g * self.o_rank * wg.row_bytes);
-            if (wg.dtype.isSplit()) wg.scales += g * self.o_rank / wg.dtype.scaleRowDiv() * wg.scale_row_bytes;
-            model.matvec(wg, self.att[g * in_pg ..][0..in_pg], self.grouped[g * self.o_rank ..][0..self.o_rank]);
-        }
+        for (0..self.o_groups) |g|
+            model.matvec(a.wo_a.slice(g * self.o_rank, self.o_rank), self.att[g * in_pg ..][0..in_pg], self.grouped[g * self.o_rank ..][0..self.o_rank]);
         model.matvec(a.wo_b, self.grouped, self.out);
     }
 

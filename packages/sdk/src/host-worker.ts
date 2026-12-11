@@ -36,20 +36,28 @@ onmessage = async (e: MessageEvent<HostIn>) => {
         total += bytes.length;
         sink(i, bytes);
       });
-    // Read-ahead by range: the engine guesses the next layer's experts while this one computes.
-    // A read of the same range takes the bytes; guesses no read took are dropped two layers on.
-    const ahead = new Map<string, { gen: number; bytes: Promise<Uint8Array> }>();
-    let gen = 0;
+    // Read-ahead by range: the engine guesses the next layer's experts while this one computes, and
+    // names the next blocks of weights it left here (pager.zig). A read of the same range takes the
+    // bytes; what no read took is dropped `keep` requests of its kind later: two layers for experts,
+    // well past the four blocks asked for ahead for the rest.
+    const guesses = { gen: 0, keep: 1 };
+    const blocks = { gen: 0, keep: 8 };
+    const ahead = new Map<
+      string,
+      { kind: typeof guesses; gen: number; bytes: Promise<Uint8Array> }
+    >();
     await serve(box, async (code, a, b) => {
       switch (code) {
         case op.prefetch: {
-          gen++;
-          for (const [k, v] of ahead) if (v.gen < gen - 1) ahead.delete(k);
-          const reqs = decodeReadReqs(memory, a, b).filter((r) => !ahead.has(key(r)));
+          const all = decodeReadReqs(memory, a, b);
+          const kind = all[0]?.onDemand ? guesses : blocks;
+          const gen = ++kind.gen;
+          for (const [k, v] of ahead) if (v.gen < v.kind.gen - v.kind.keep) ahead.delete(k);
+          const reqs = all.filter((r) => !ahead.has(key(r)));
           const done = reqs.map(() => Promise.withResolvers<Uint8Array>());
           reqs.forEach((r, i) => {
             done[i]!.promise.catch(() => {}); // a failed guess is read again on demand
-            ahead.set(key(r), { gen, bytes: done[i]!.promise });
+            ahead.set(key(r), { kind, gen, bytes: done[i]!.promise });
           });
           // Not awaited: the engine goes back to computing at once.
           void pull(reqs, (i, bytes) => done[i]!.resolve(bytes)).catch((why: unknown) =>

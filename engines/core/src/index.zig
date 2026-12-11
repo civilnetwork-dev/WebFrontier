@@ -411,7 +411,10 @@ fn readSafetensors(idx: *Index, f: host.File) !void {
             info.ne[j] = if (j == 3) info.ne[3] * @as(u64, @intCast(d.integer)) else @intCast(d.integer);
         }
         if (shape.len == 0) info.n_dims = 1;
-        try idx.put(e.key_ptr.*, info);
+        // compressed-tensors' NVFP4/MXFP4 call the packed bytes `weight_packed` (MiniMax M3.1 Flash).
+        const name = e.key_ptr.*;
+        const packed_fp4 = dtype == .u8 and std.mem.endsWith(u8, name, ".weight_packed");
+        try idx.put(if (packed_fp4) name[0 .. name.len - "_packed".len] else name, info);
     }
 }
 

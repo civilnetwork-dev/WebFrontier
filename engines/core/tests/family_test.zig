@@ -4,19 +4,23 @@ const std = @import("std");
 const core = @import("core");
 const options = @import("options");
 
-/// Resident, then streamed through a one-layer cache (every router's read-ahead guess runs).
+/// Resident, then experts streamed through a one-layer cache (every router's read-ahead guess
+/// runs), then nothing resident: every other matrix read a few rows at a time as well.
 fn checkFamily(comptime family: []const u8) !void {
-    try check(family, 0);
-    try check(family, 1);
+    try check(family, .{});
+    try check(family, .{ .expert_cache_bytes = 1 });
+    try check(family, .{ .expert_cache_bytes = 1, .dense_cache_bytes = 1, .page_bytes = 1 << 10 });
+    try std.testing.expect(core.pager.total > 0);
 }
 
-/// `expert_cache_bytes` 0 keeps every expert resident; a small budget streams them.
-fn check(comptime family: []const u8, expert_cache_bytes: u64) !void {
+fn check(comptime family: []const u8, opts: core.model.Options) !void {
     const io = std.testing.io;
     const gpa = core.mem.gpa;
     const dir = options.fixtures ++ "/models/" ++ family;
     try core.host_native.open(gpa, io, dir);
-    const e = try core.engine.Engine.init(gpa, .{ .max_ctx = 64, .expert_cache_bytes = expert_cache_bytes });
+    var o = opts;
+    o.max_ctx = 64;
+    const e = try core.engine.Engine.init(gpa, o);
 
     var d = try std.Io.Dir.cwd().openDir(io, dir, .{});
     defer d.close(io);
@@ -65,7 +69,7 @@ test "streamed experts read ahead" {
     // A cache of top-k slots misses on every sparse layer, so each fetch also guesses the next
     // sparse layer and reads ahead. Guesses must never change the result.
     const before = core.host_native.bytes_prefetched;
-    try check("qwen3_moe", 1);
+    try check("qwen3_moe", .{ .expert_cache_bytes = 1 });
     try std.testing.expect(core.host_native.bytes_prefetched > before);
 }
 
@@ -114,6 +118,11 @@ test "deepseek_v4" {
     try checkFamily("deepseek_v4");
 }
 
+test "deepseek_v4 as released" {
+    // The release's tensor names and config keys, which transformers converts on load.
+    try checkFamily("deepseek_v4_release");
+}
+
 test "deepseek_v41" {
     // No transformers implementation: this fixture comes from the release's own inference code
     // (uv run python -m webfrontier_oracle.deepseek_v41), so it may not have been generated.
@@ -144,4 +153,8 @@ test "hy_v4" {
 
 test "ergo" {
     try checkFamily("ergo");
+}
+
+test "ergo as released" {
+    try checkFamily("ergo_release");
 }

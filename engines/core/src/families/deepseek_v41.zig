@@ -110,8 +110,8 @@ pub const Engram = struct {
         const at = found[0..self.primes.len];
         self.rows(tokens, at);
         for (at, 0..) |row, i| {
-            self.reqs[2 * i] = .{ .file = self.table.file, .offset = self.table.offset + row * dim, .len = dim, .dst = @intFromPtr(self.data[i * dim ..].ptr) };
-            self.reqs[2 * i + 1] = .{ .file = s.file, .offset = s.offset + row * (dim / 32), .len = dim / 32, .dst = @intFromPtr(self.scales[i * (dim / 32) ..].ptr) };
+            self.reqs[2 * i] = .{ .file = self.table.file, .flags = host.on_demand, .offset = self.table.offset + row * dim, .len = dim, .dst = @intFromPtr(self.data[i * dim ..].ptr) };
+            self.reqs[2 * i + 1] = .{ .file = s.file, .flags = host.on_demand, .offset = s.offset + row * (dim / 32), .len = dim / 32, .dst = @intFromPtr(self.scales[i * (dim / 32) ..].ptr) };
         }
         try host.read(self.reqs);
         for (0..at.len) |i| quant.splitDequant(.mx8, self.data[i * dim ..].ptr, self.scales[i * (dim / 32) ..].ptr, 0, self.values[i * dim ..][0..dim]);

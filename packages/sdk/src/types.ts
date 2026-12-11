@@ -19,6 +19,8 @@ export interface FileMeta {
   /** Path relative to the model root, `/`-separated. */
   name: string;
   size: number;
+  /** SHA-256 of the content, where the host publishes it: streamed ranges are cached under it. */
+  sha256?: string;
 }
 
 export interface SamplingParams {
@@ -41,6 +43,8 @@ export interface Settings {
   maxCtx: number;
   /** RAM for routed experts; 0 keeps every expert resident. */
   expertCacheBytes: number;
+  /** RAM for the weights every token uses; what does not fit is read again for each token. 0 keeps all of them resident. */
+  denseCacheBytes: number;
   /** VRAM the Maya engine may use for weights; 0 disables WebGPU offload. */
   gpuBytes: number;
   /** Use the memory64 build (resident weights past 4 GiB). */

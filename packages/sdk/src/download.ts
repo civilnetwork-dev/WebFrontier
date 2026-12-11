@@ -9,6 +9,7 @@ import {
   getModel,
   hasChunk,
   idbChunkSize,
+  makeRoom,
   putChunk,
   putModel,
   saveHandle,
@@ -224,6 +225,7 @@ export async function download(
   await putModel(rec);
 
   const to = o.to;
+  if (to.kind === "idb") await makeRoom(id, total);
   const destination = to.kind === "idb" ? "IndexedDB" : to.handle.name;
   const controller = new AbortController();
   const signal = o.signal ? AbortSignal.any([o.signal, controller.signal]) : controller.signal;

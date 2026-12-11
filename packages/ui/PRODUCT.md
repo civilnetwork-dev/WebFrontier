@@ -37,7 +37,7 @@ Two engines and a router: Colibri (CPU WebAssembly, SIMD and threads, expert cac
 - Router plan: estimated tok/s per engine, chosen engine, threads, context, expert cache bytes, GPU bytes, sampling.
 - Chat with streaming tokens, chat templates from the model, stop and reset, KV cache reuse across turns.
 - Live stats: resident bytes, expert cache hits and misses, bytes streamed, GPU bytes, prefill and decode tok/s.
-- Storage: models in IndexedDB and folders, quota, persistence request, delete.
+- Storage: models in IndexedDB and folders, quota, persistence request, delete, and the streamed parts kept between sessions.
 - Native helper status: version, cores, memory, bandwidth, models it serves.
 - Undecided: authentication, sharing, multi-user anything (none exists; do not imply it).
 

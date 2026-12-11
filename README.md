@@ -3,10 +3,10 @@
 Run frontier mixture-of-experts models locally, in a browser tab.
 
 - **Colibri** (`engines/colibri`): a WebAssembly port of [Colibri](https://github.com/JustVugg/colibri).
-  CPU SIMD on shared-memory threads. The dense part stays in memory; routed experts stream
+  CPU SIMD on shared-memory threads. Weights outside the experts stay in memory as far as it goes; the rest and the routed experts stream
   in through an LRU cache.
 - **Maya** (`engines/maya`): a WebAssembly and WebGPU port of [Project Maya](https://github.com/mw00/project-maya).
-  Dense weights and the most-routed experts go to VRAM. The other experts are tiered into RAM and
+  The weights every token uses and the most-routed experts go to VRAM. The other experts are tiered into RAM and
   storage, and re-tiered as usage shifts.
 - **Router** (`packages/sdk/src/router.ts`): estimates tokens per second for each engine on this
   machine and this model, picks the fastest, then picks its settings. Measured speeds replace the
@@ -21,7 +21,8 @@ Run frontier mixture-of-experts models locally, in a browser tab.
 Weights come from a URL, a Hugging Face repository, this browser's IndexedDB (never
 `localStorage`), a folder on disk (File System Access API), or the server. Downloads to disk start
 only after the user picks a folder, or allows multiple automatic downloads, and every byte is shown
-as it moves.
+as it moves. Weights streamed from Hugging Face are kept in IndexedDB under their content hash, so
+the next session reads them locally.
 
 Supported families: Hy4 (`hy_v4`, `hy_v4_vl`), Hy4-flash (`hy_v4_flash`), Amazon Ergo (`ergo`),
 Inkling 2 (`inkling2`, `inkling2_loop`), DeepSeek V4 (`deepseek_v4`), GLM-5.3 (`glm5_next`), GLM MoE

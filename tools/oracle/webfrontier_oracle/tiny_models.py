@@ -10,10 +10,12 @@ Run: uv run python -m webfrontier_oracle.tiny_models [family ...]
 
 import json
 import pathlib
+import shutil
 import sys
 
 import numpy as np
 import torch
+from safetensors.torch import load_file, save_file
 from transformers import AutoConfig, AutoModelForCausalLM, AutoModelForImageTextToText
 
 OUT = pathlib.Path(__file__).resolve().parents[1] / "out" / "models"
@@ -477,12 +479,59 @@ def build(family: str, overrides: dict, seed: int = 1234) -> None:
     model = auto.from_config(cfg, dtype=torch.float32).eval()
     randomize(model, seed)
     model.save_pretrained(out, safe_serialization=True)
+    reference(out, family, model)
+
+
+def reference(out: pathlib.Path, family: str, model: torch.nn.Module) -> None:
     ids = torch.tensor([PROMPT])
     with torch.no_grad():
         logits = model(input_ids=ids, use_cache=False).logits[0].float().numpy()
     (out / "logits.f32").write_bytes(np.ascontiguousarray(logits, dtype=np.float32).tobytes())
     (out / "expect.json").write_text(json.dumps({"family": family, "tokens": PROMPT, "vocab": int(logits.shape[1])}, indent=2))
     print(f"{family}: {sum(p.numel() for p in model.parameters())} params, logits {tuple(logits.shape)}")
+
+
+def reread(out: pathlib.Path, family: str) -> None:
+    model = AutoModelForCausalLM.from_pretrained(out, dtype=torch.float32, attn_implementation="eager").eval()
+    reference(out, family, model)
+
+
+def release_deepseek_v4() -> None:
+    """The deepseek_v4 fixture as DeepSeek-V4-Flash ships: other tensor names than transformers saves,
+    and `compress_ratios`, `num_hash_layers` and `rope_scaling` in the config. transformers reads it
+    back for the reference logits."""
+    src, out = OUT / "deepseek_v4", OUT / "deepseek_v4_release"
+    out.mkdir(parents=True, exist_ok=True)
+    renames = {"model.embed_tokens.": "embed.", "model.hc_head.hc_": "hc_head_", "model.": "", ".attn.norm.": ".attn.kv_norm."}
+    tensors = {}
+    for name, t in load_file(src / "model.safetensors").items():
+        for old, new in renames.items():
+            name = name.replace(old, new)
+        tensors[name] = t
+    save_file(tensors, out / "model.safetensors", metadata={"format": "pt"})
+    cfg = json.loads((src / "config.json").read_text())
+    ratios = {"sliding_attention": 0, "compressed_sparse_attention": 4, "heavily_compressed_attention": 128}
+    cfg["compress_ratios"] = [ratios[t] for t in cfg.pop("layer_types")]
+    rates = cfg.pop("compress_rates")
+    cfg["compress_rate_csa"], cfg["compress_rate_hca"] = rates["compressed_sparse_attention"], rates["heavily_compressed_attention"]
+    cfg["num_hash_layers"] = cfg.pop("mlp_layer_types").count("hash_moe")
+    yarn = cfg.pop("rope_parameters")["compress"]
+    cfg["rope_scaling"] = {"type": "yarn", **{k: yarn[k] for k in ("factor", "original_max_position_embeddings", "beta_fast", "beta_slow")}}
+    del cfg["partial_rotary_factor"]  # qk_rope_head_dim says it
+    (out / "config.json").write_text(json.dumps(cfg, indent=2))
+    reread(out, "deepseek_v4")
+
+
+def release_ergo() -> None:
+    """The ergo fixture with the config keys Ergo ships, which transformers converts on load."""
+    src, out = OUT / "ergo", OUT / "ergo_release"
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copy(src / "model.safetensors", out)
+    cfg = json.loads((src / "config.json").read_text())
+    cfg["rope_theta"] = cfg.pop("rope_parameters")["sliding_attention"]["rope_theta"]
+    cfg["local_attention_window"] = cfg.pop("sliding_window")
+    (out / "config.json").write_text(json.dumps(cfg, indent=2))
+    reread(out, "ergo")
 
 
 def main() -> None:
@@ -492,6 +541,10 @@ def main() -> None:
     names = sys.argv[1:] or [name for name in FAMILIES if FAMILIES[name].get("model_type", name) in CONFIG_MAPPING]
     for name in names:
         build(name, FAMILIES[name])
+        if name == "deepseek_v4":
+            release_deepseek_v4()
+        elif name == "ergo":
+            release_ergo()
 
 
 if __name__ == "__main__":

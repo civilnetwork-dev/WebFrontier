@@ -40,6 +40,7 @@ export {
   type DownloadOptions,
 } from "./download.ts";
 export {
+  clearRangeCache,
   deleteModel,
   ensurePermission,
   getHandle,

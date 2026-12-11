@@ -45,6 +45,11 @@ picked (`{ kind: "dir", handle }` from `pickFolder()`), or to the browser's down
 Interrupted downloads resume, and `onProgress` reports every file and byte.
 `listModels`, `deleteModel`, `storageStatus` and `requestPersistence` manage what is stored.
 
+Streaming keeps what it reads, too: ranges of files with a known SHA-256 (Hugging Face weights, or
+`files` entries of a `url` source with `sha256`) stay in IndexedDB between sessions, up to half of
+the free quota. The least recently used experts go first. `storageStatus().rangeCacheBytes` is
+their size, `clearRangeCache()` drops them, and saving a model drops them when it needs the room.
+
 ## Native helper
 
 `detectNative()` finds a running `webfrontier-server` and `listNativeModels(url)` lists its

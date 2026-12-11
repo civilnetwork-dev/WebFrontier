@@ -10,7 +10,9 @@ export function rate(tps: number): string {
     ? Math.round(tps).toLocaleString()
     : tps >= 10
       ? tps.toFixed(1)
-      : tps.toFixed(2);
+      : tps >= 0.1
+        ? tps.toFixed(2)
+        : tps.toPrecision(2);
 }
 
 export function percent(part: number, whole: number): string {

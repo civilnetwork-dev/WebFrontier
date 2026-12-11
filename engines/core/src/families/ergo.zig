@@ -45,7 +45,7 @@ pub const Ergo = struct {
     layers: []Layer,
     emb: c.Embedding,
     head: c.Head,
-    rope: ?kernels.Rope,
+    rope: kernels.Rope,
     router: c.Router,
     n_head: usize,
     n_kv: usize,
@@ -79,14 +79,11 @@ pub const Ergo = struct {
         const every = cfg.usize_("global_attention_every_n_layers", 4);
         const n_dense = cfg.usize_("num_dense_blocks", 1);
         const ff = @max(cfg.usize_("first_dense_intermediate_size", 0), @max(cfg.usize_("moe_intermediate_size", 0), cfg.usize_("shared_intermediate_size", 0)));
-        // rope_parameters per layer type; global layers carry none.
-        var rope: ?kernels.Rope = null;
-        const rp = cfg.obj("rope_parameters");
-        const sliding_rp = if (rp) |p| p.obj("sliding_attention") orelse (if (p.get("rope_type") != null) p else null) else null;
-        if (sliding_rp) |p| {
-            rope = try kernels.Rope.init(gpa, cfg, hd, .{ .params = p, .theta = p.float("rope_theta", 1e6), .partial = 1 });
-            rope.?.interleaved = true;
-        }
+        // rope_parameters per layer type, or a bare rope_theta as released; global layers carry none.
+        const all = cfg.obj("rope_parameters") orelse cfg;
+        const rp = all.obj("sliding_attention") orelse all;
+        var rope = try kernels.Rope.init(gpa, cfg, hd, .{ .params = rp, .theta = rp.float("rope_theta", 1e6), .partial = 1 });
+        rope.interleaved = true;
         const gscale = cfg.float("global_attention_scale", 0);
         self.* = .{
             .m = m,
@@ -179,10 +176,8 @@ pub const Ergo = struct {
         kernels.rmsnormHeads(q, hd, l.q_norm, self.eps);
         kernels.rmsnormHeads(k, hd, l.k_norm, self.eps);
         if (l.sliding) {
-            if (self.rope) |r| {
-                r.apply(q, hd, pos);
-                r.apply(k, hd, pos);
-            }
+            self.rope.apply(q, hd, pos);
+            self.rope.apply(k, hd, pos);
         } else if (self.qk_scale != 1) {
             simd.scale(q, self.qk_scale);
             simd.scale(k, self.qk_scale);
