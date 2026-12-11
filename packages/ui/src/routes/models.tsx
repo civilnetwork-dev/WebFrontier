@@ -17,6 +17,51 @@ const GiB = 2 ** 30;
 
 type SourceTab = "hf" | "url" | "folder" | "stored" | "native";
 
+/** Shown only where the server offers sign-in. */
+function HuggingFaceAccount() {
+  const app = useApp();
+  const [error, setError] = createSignal<string | null>(null);
+  const run = (action: () => Promise<void>) => {
+    setError(null);
+    action().catch((e: unknown) => setError(message(e)));
+  };
+  const interrupts = () => app.session() || app.downloads.rows.some((r) => r.status === "running");
+  return (
+    <Show when={app.account() !== undefined}>
+      <div class="note">
+        <Show
+          when={app.account()}
+          fallback={
+            <>
+              Sign in for higher rate limits and the gated models you have access to.{" "}
+              <Show when={interrupts()}>
+                This leaves the page: the loaded model closes and running downloads stop.{" "}
+              </Show>
+              <button class="btn small" type="button" onClick={() => run(app.signIn)}>
+                Sign in to Hugging Face
+              </button>
+            </>
+          }
+        >
+          {(a) => (
+            <>
+              Reading Hugging Face as <strong>{a().name}</strong>.{" "}
+              <button class="btn small" type="button" onClick={() => run(app.signOut)}>
+                Sign out
+              </button>
+            </>
+          )}
+        </Show>
+      </div>
+      <Show when={error()}>
+        <p class="note error" role="alert">
+          {error()}
+        </p>
+      </Show>
+    </Show>
+  );
+}
+
 function OpenSource() {
   const app = useApp();
   const [tab, setTab] = createSignal<SourceTab>("hf");
@@ -123,6 +168,7 @@ function OpenSource() {
               </button>
             </div>
           </form>
+          <HuggingFaceAccount />
         </Match>
         <Match when={tab() === "url"}>
           <form class="settings-grid" onSubmit={fromForm}>

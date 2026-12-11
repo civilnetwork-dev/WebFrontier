@@ -62,6 +62,17 @@ Open http://127.0.0.1:7878. `--models` is a folder of model folders (safetensors
 (default `127.0.0.1:7878`) are the other options. For UI work, run `pnpm dev` (Vite on
 http://localhost:5173); the server stays optional.
 
+### Hugging Face sign-in (optional)
+
+Hugging Face limits anonymous requests more tightly and keeps gated models from them. Signing in on
+the Models page puts an access token on every request to huggingface.co, in the browser engines and
+in downloads. The token never goes to another host, and stays in encrypted cookies between visits.
+
+1. Create an [OAuth app](https://huggingface.co/settings/applications/new) on Hugging Face.
+2. Copy `packages/ui/.env.example` to `packages/ui/.env` and fill it in; it lists the scopes and
+   redirect URLs the app needs.
+3. Run `pnpm dev`. For the UI on http://127.0.0.1:7878, run `pnpm auth` beside the server instead.
+
 ## Check
 
 | Command                       | Runs                                                                        |

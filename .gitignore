@@ -4,6 +4,7 @@ dist/
 zig-out/
 target/
 .venv/
+.env
 *.wasm
 !packages/sdk/test/fixtures/*.wasm
 packages/sdk/src/generated/

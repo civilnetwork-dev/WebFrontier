@@ -4,7 +4,7 @@
  * that API and once the user allowed multiple automatic downloads, through the browser's own
  * downloads. Downloads resume where they stopped.
  */
-import { openReader } from "./sources.ts";
+import { authHeaders, openReader, signedFetch } from "./sources.ts";
 import {
   getModel,
   hasChunk,
@@ -77,6 +77,7 @@ async function saveWithBrowser(
   signal: AbortSignal | undefined,
   progress: (n: number) => void,
 ): Promise<void> {
+  const headers = await authHeaders(url);
   signal?.throwIfAborted();
   const channel = new MessageChannel();
   const abort = () => channel.port1.postMessage("abort");
@@ -95,7 +96,7 @@ async function saveWithBrowser(
       });
       // Unlike the onmessage setter, addEventListener does not start the port.
       channel.port1.start();
-      worker.postMessage({ url, size: file.size, name: file.name }, [channel.port2]);
+      worker.postMessage({ url, headers, size: file.size, name: file.name }, [channel.port2]);
     });
   } finally {
     signal?.removeEventListener("abort", abort);
@@ -111,7 +112,7 @@ async function stream(
   signal: AbortSignal | undefined,
   write: (b: Uint8Array<ArrayBuffer>) => Promise<void>,
 ): Promise<void> {
-  const res = await fetch(url, {
+  const res = await signedFetch(url, {
     headers: start > 0 ? { range: `bytes=${start}-` } : {},
     ...(signal ? { signal } : {}),
   });

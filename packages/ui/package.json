@@ -7,12 +7,14 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "auth": "node auth-server.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@solidjs/web": "^2.0.4",
     "@tanstack/solid-router": "2.0.0-rc.12",
     "@webfrontier/sdk": "workspace:*",
+    "better-auth": "^1.7.30",
     "solid-js": "^2.0.4"
   },
   "devDependencies": {

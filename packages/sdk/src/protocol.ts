@@ -2,17 +2,22 @@
 import type { SamplingParams, Settings, SourceDesc, FileMeta } from "./types.ts";
 import type { Engine } from "./abi.ts";
 
-export type HostIn = {
-  type: "open";
-  source: SourceDesc;
-  memory: WebAssembly.Memory;
-  box: SharedArrayBuffer;
-  gpuBytes: number;
-};
+export type HostIn =
+  | {
+      type: "open";
+      source: SourceDesc;
+      memory: WebAssembly.Memory;
+      box: SharedArrayBuffer;
+      gpuBytes: number;
+    }
+  /** Answers every "token" asked for so far. */
+  | { type: "token"; token: string | undefined };
 export type HostOut =
   | { type: "ready"; files: FileMeta[]; origin: string; gpu: GpuInfo | null }
   | { type: "read"; bytes: number; totalBytes: number; file: string }
   | { type: "gpu"; bytes: number }
+  /** Asks the page for the Hugging Face access token: only the page can refresh it. */
+  | { type: "token" }
   | { type: "error"; message: string };
 
 export interface GpuInfo {

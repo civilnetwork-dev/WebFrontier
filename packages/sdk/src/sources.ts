@@ -27,6 +27,45 @@ export interface Reader {
   readonly uncached?: Reader;
 }
 
+type TokenSource = () => Promise<string | undefined>;
+let hfTokenSource: TokenSource | undefined;
+
+/**
+ * Read Hugging Face as a signed-in person: `source` is asked for an access token before each request
+ * to huggingface.co, so it can refresh one that expires. Keep it cheap, and undefined when signed out.
+ */
+export function setHfToken(source: TokenSource | undefined): void {
+  hfTokenSource = source;
+}
+
+/** The current access token. Without one, requests go out anonymously. */
+export async function hfToken(): Promise<string | undefined> {
+  return hfTokenSource?.().catch(() => undefined);
+}
+
+/** The sign-in header for `url`. Only huggingface.co gets it: its CDN links carry their own signature. */
+export async function authHeaders(url: string): Promise<Record<string, string>> {
+  const token = url.startsWith("https://huggingface.co/") ? await hfToken() : undefined;
+  return token ? { authorization: `Bearer ${token}` } : {};
+}
+
+/** `fetch`, signed in to Hugging Face where that applies. */
+export async function signedFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const { authorization } = await authHeaders(url);
+  if (authorization) {
+    const headers = new Headers(init.headers);
+    headers.set("authorization", authorization);
+    const res = await fetch(url, { ...init, headers });
+    // A revoked token is refused even for public files, which need none.
+    if (res.status !== 401) return res;
+  }
+  return fetch(url, init);
+}
+
+/** Why a request failed: Hugging Face says it in a header, for gated models too. */
+const refusal = (res: Response) =>
+  `${res.status} ${res.headers.get("x-error-message") ?? res.statusText}`.trim();
+
 /** Files a model needs: weights, configs, tokenizer and chat template. */
 export function isModelFile(name: string): boolean {
   const base = name.split("/").pop() ?? name;
@@ -94,8 +133,8 @@ export async function listHf(
   let url: string | null =
     `https://huggingface.co/api/models/${repo}/tree/${revision}?recursive=true`;
   while (url) {
-    const res: Response = await fetch(url);
-    if (!res.ok) throw new Error(`huggingface.co/${repo}: ${res.status} ${res.statusText}`);
+    const res: Response = await signedFetch(url);
+    if (!res.ok) throw new Error(`huggingface.co/${repo}: ${refusal(res)}`);
     for (const e of (await res.json()) as {
       type: string;
       path: string;
@@ -178,7 +217,7 @@ async function pool<T>(items: T[], n: number, f: (item: T) => Promise<void>): Pr
 async function fetchRetry(url: string, init: RequestInit, tries = 4): Promise<Response> {
   for (let i = 0; ; i++) {
     try {
-      const res = await fetch(url, init);
+      const res = await signedFetch(url, init);
       // Only server trouble passes; a 4xx answers the same way again.
       if (res.ok || (res.status < 500 && res.status !== 429) || i === tries - 1) return res;
     } catch (e) {
@@ -191,17 +230,32 @@ async function fetchRetry(url: string, init: RequestInit, tries = 4): Promise<Re
 function httpReader(base: string, files: FileMeta[], batch: boolean, origin: string): Reader {
   const urlOf = (f: number) => base + files[f]!.name.split("/").map(encodeURIComponent).join("/");
   // Hugging Face redirects every read to a signed CDN URL: going there directly saves a round
-  // trip per layer of streamed experts. The signature expires, so a refusal goes back once.
-  const direct = new Map<number, string>();
+  // trip per layer of streamed experts. The signature expires, so a refusal goes back once. The
+  // first read of a file asks where it is and the others wait for that answer: Hugging Face counts
+  // each request against a limit, and a signed-in one costs a CORS preflight as well.
+  const direct = new Map<number, Promise<string | undefined>>();
   const rangeFetch = async (file: number, init: RequestInit) => {
-    const cached = direct.get(file);
-    let res = await fetchRetry(cached ?? urlOf(file), init);
-    if (cached && !res.ok) {
-      direct.delete(file);
-      res = await fetchRetry(urlOf(file), init);
+    const lead = direct.get(file);
+    // No await without a lead: reads started together must see the one the first of them sets below.
+    const cdn = lead && (await lead);
+    if (cdn) {
+      const res = await fetchRetry(cdn, init);
+      if (res.ok) return res;
+      if (direct.get(file) === lead) direct.delete(file);
     }
-    if (res.redirected) direct.set(file, res.url);
-    return res;
+    const asked = fetchRetry(urlOf(file), init);
+    if (!direct.has(file))
+      direct.set(
+        file,
+        asked.then(
+          (res) => {
+            if (!res.ok) direct.delete(file);
+            return res.ok && res.redirected ? res.url : undefined;
+          },
+          () => void direct.delete(file),
+        ),
+      );
+    return asked;
   };
   return {
     files,
@@ -257,6 +311,7 @@ function httpReader(base: string, files: FileMeta[], batch: boolean, origin: str
         const res = await rangeFetch(s.file, {
           headers: { range: `bytes=${s.start}-${s.end - 1}` },
         });
+        if (!res.ok) throw new Error(`${urlOf(s.file)}: ${refusal(res)}`);
         if (
           res.status !== 206 &&
           !(res.status === 200 && s.start === 0 && s.end === files[s.file]!.size)

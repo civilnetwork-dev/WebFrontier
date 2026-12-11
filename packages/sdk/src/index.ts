@@ -30,7 +30,7 @@ export {
   type Plan,
   type Preferences,
 } from "./router.ts";
-export { openReader, listHf, isModelFile, type Reader, type Range } from "./sources.ts";
+export { openReader, listHf, isModelFile, setHfToken, type Reader, type Range } from "./sources.ts";
 export {
   download,
   modelId,

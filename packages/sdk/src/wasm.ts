@@ -13,6 +13,7 @@ import {
   type HostIn,
   type HostOut,
 } from "./protocol.ts";
+import { hfToken } from "./sources.ts";
 import type { EngineEvent, FileMeta, Settings, SourceDesc } from "./types.ts";
 
 export interface WasmOptions {
@@ -111,6 +112,8 @@ export async function openWasm(o: WasmOptions): Promise<WasmBackend> {
     };
     host.addEventListener("message", (e: MessageEvent<HostOut>) => {
       if (e.data.type === "error") hostError = e.data.message;
+      else if (e.data.type === "token")
+        void hfToken().then((token) => host.postMessage({ type: "token", token } satisfies HostIn));
       else if (e.data.type === "read") {
         streamed = e.data.totalBytes;
         emit({

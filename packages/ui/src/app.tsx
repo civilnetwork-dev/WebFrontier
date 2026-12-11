@@ -35,6 +35,7 @@ import {
   onSettled,
   useContext,
 } from "solid-js";
+import { createAccount } from "./account.ts";
 
 const defaultNativeUrl = "http://127.0.0.1:7878";
 
@@ -91,6 +92,7 @@ interface GenerationOptions {
 }
 
 function createApp() {
+  const account = createAccount();
   const [hardware, setHardware] = createSignal<Hardware | null>(null);
   const [nativeUrl, setNativeUrl] = createSignal(defaultNativeUrl);
   const [native, setNative] = createSignal<NativeInfo | null>(null);
@@ -399,6 +401,7 @@ function createApp() {
   });
 
   return {
+    ...account,
     hardware,
     nativeUrl,
     native,

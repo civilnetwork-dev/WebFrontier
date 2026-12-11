@@ -5,7 +5,7 @@ self.addEventListener("message", (event) => {
   if (!port || new URL(event.source.url).origin !== self.location.origin) return;
   const path = new URL(crypto.randomUUID(), self.registration.scope).href;
   const controller = new AbortController();
-  const { url, size, name } = event.data;
+  const { url, headers, size, name } = event.data;
   event.waitUntil(
     new Promise((resolve) => {
       const finish = (message) => {
@@ -28,7 +28,9 @@ self.addEventListener("message", (event) => {
       transfers.set(path, async () => {
         clearTimeout(timer);
         try {
-          const response = await fetch(url, { signal: controller.signal });
+          let response = await fetch(url, { headers, signal: controller.signal });
+          // A revoked sign-in is refused even for public files, which need none.
+          if (response.status === 401) response = await fetch(url, { signal: controller.signal });
           if (!response.ok || !response.body)
             throw new Error("Download failed (HTTP " + response.status + ")");
           const reader = response.body.getReader();

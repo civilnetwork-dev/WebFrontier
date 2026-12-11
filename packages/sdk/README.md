@@ -30,6 +30,10 @@ s.close();
 - `{ kind: "dir", handle }`: a folder the user picked (File System Access API).
 - `{ kind: "files", files }`: files from a folder input, for browsers without that API.
 
+`setHfToken(async () => token)` signs requests to huggingface.co in, for higher rate limits and gated
+models. The SDK calls it before each of them, so it can refresh a token that expires; no other host
+gets the token, and the SDK does not store it.
+
 ## Routing
 
 `planFor(source)` profiles the model from its index and estimates tokens per second for Colibri,

@@ -39,7 +39,8 @@ Two engines and a router: Colibri (CPU WebAssembly, SIMD and threads, expert cac
 - Live stats: resident bytes, expert cache hits and misses, bytes streamed, GPU bytes, prefill and decode tok/s.
 - Storage: models in IndexedDB and folders, quota, persistence request, delete, and the streamed parts kept between sessions.
 - Native helper status: version, cores, memory, bandwidth, models it serves.
-- Undecided: authentication, sharing, multi-user anything (none exists; do not imply it).
+- Optional Hugging Face sign-in (better-auth, OAuth): its token goes on requests to huggingface.co, for higher rate limits and gated models. There are no WebFrontier accounts.
+- Undecided: sharing, multi-user anything (none exists; do not imply it).
 
 ## Evidence on Hand
 

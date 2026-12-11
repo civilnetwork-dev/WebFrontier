@@ -6,6 +6,7 @@
     "build": "pnpm build:engines && pnpm -r build",
     "build:engines": "zig build -Doptimize=ReleaseFast --prefix packages/sdk",
     "dev": "pnpm --filter @webfrontier/ui dev",
+    "auth": "pnpm --filter @webfrontier/ui auth",
     "test": "zig build test && pnpm -r test && cargo test --workspace && node --test tools/c-quality.test.mjs",
     "typecheck": "pnpm -r typecheck",
     "fmt": "oxfmt && zig fmt build.zig engines && cargo fmt --all && node tools/c-quality.mjs fmt",

@@ -5,7 +5,7 @@
  */
 import { decodeReadReqs, refreshBuffer, type ReadReq } from "./abi.ts";
 import { op, serve } from "./mailbox.ts";
-import { openReader } from "./sources.ts";
+import { openReader, setHfToken } from "./sources.ts";
 import { GpuExecutor } from "./gpu.ts";
 import type { HostIn, HostOut } from "./protocol.ts";
 
@@ -22,7 +22,20 @@ function write(memory: WebAssembly.Memory, r: ReadReq, bytes: Uint8Array): void 
   new Uint8Array(memory.buffer, r.dst, bytes.length).set(bytes);
 }
 
+const asking: ((token: string | undefined) => void)[] = [];
+setHfToken(
+  () =>
+    new Promise((resolve) => {
+      asking.push(resolve);
+      post({ type: "token" });
+    }),
+);
+
 onmessage = async (e: MessageEvent<HostIn>) => {
+  if (e.data.type === "token") {
+    for (const answer of asking.splice(0)) answer(e.data.token);
+    return;
+  }
   const { source, memory, box, gpuBytes } = e.data;
   try {
     const reader = await openReader(source);

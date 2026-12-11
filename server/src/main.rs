@@ -17,7 +17,10 @@ use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::net::TcpSocket;
+use tokio::net::{TcpSocket, TcpStream};
+
+/// Where packages/ui/auth-server.ts listens.
+const AUTH: &str = "127.0.0.1:7880";
 
 pub struct Config {
     pub models: PathBuf,
@@ -109,6 +112,24 @@ async fn body_bytes(
     Ok(b.to_bytes())
 }
 
+/// Forwards a Hugging Face sign-in request to the better-auth server (`pnpm auth`).
+async fn forward_auth(
+    req: Request<hyper::body::Incoming>,
+) -> Result<Response<Body>, Box<dyn std::error::Error + Send + Sync>> {
+    let stream = TcpStream::connect(AUTH).await?;
+    let (mut upstream, conn) = hyper::client::conn::http1::handshake(TokioIo::new(stream)).await?;
+    tokio::spawn(conn);
+    let (mut head, body) = upstream.send_request(req).await?.into_parts();
+    let body = http_body_util::Limited::new(body, 1 << 20)
+        .collect()
+        .await?
+        .to_bytes();
+    // These describe the connection to the auth server, not this one.
+    head.headers.remove(header::CONNECTION);
+    head.headers.remove(header::TRANSFER_ENCODING);
+    Ok(Response::from_parts(head, Body::full(body)))
+}
+
 async fn route(state: Arc<State>, req: Request<hyper::body::Incoming>) -> Response<Body> {
     let path = req.uri().path().to_owned();
     let method = req.method().clone();
@@ -178,6 +199,9 @@ async fn route(state: Arc<State>, req: Request<hyper::body::Incoming>) -> Respon
             }
         }
         (&Method::GET, ["v1", "engine", "usage"]) => native::usage(&state).await,
+        (_, ["api", "auth", ..]) => forward_auth(req)
+            .await
+            .unwrap_or_else(|_| status(StatusCode::BAD_GATEWAY, "sign-in server not running")),
         (&Method::GET | &Method::HEAD, _) => models::serve_static(&state.cfg.ui, &path).await,
         _ => status(StatusCode::NOT_FOUND, "not found"),
     }
